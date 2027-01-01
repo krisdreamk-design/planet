@@ -226,7 +226,7 @@
           </div>
           <div>
             <span class="label">對戰人數</span>
-            <select id="selSize" disabled><option value="4">4 人聯賽</option></select>
+            <select id="selSize" disabled><option value="4">4 人聯賽（支援 1～4 真人）</option></select>
           </div>
         </div>
       </div>
@@ -244,10 +244,10 @@
         </div>
 
         <div id="hostPanel" class="hidden" style="margin-top:12px;">
-          <span class="label">房間號碼（將呢 4 個字畀對手輸入）</span>
+          <span class="label">房間號碼（將呢 4 個字畀最多 3 位對手輸入）</span>
           <div id="roomCodeDisplay" class="room-code-box">----</div>
           <div id="lobbyPlayers" class="hint" style="margin-bottom:10px;">等緊對手加入…</div>
-          <button class="btn btn-primary" style="width:100%;" onclick="hostStartLeague()">開始 4 人聯賽（真人 + AI 補位）</button>
+          <button class="btn btn-primary" style="width:100%;" onclick="hostStartLeague()">開始 4 人聯賽（唔夠人自動補 AI）</button>
         </div>
 
         <div id="joinPanel" class="hidden" style="margin-top:12px;">
@@ -378,7 +378,7 @@ function launchConfetti() {
   setTimeout(() => { layer.innerHTML = ''; }, 3600);
 }
 
-// 升級微觀精緻版 12 角色 SVG（緊湊 viewBox + 高光眼神 + 陰影層）
+// 升級微觀精緻版 12 角色 SVG
 function charSvg(key, size = 54) {
   const shapes = {
     EARTHLY: `
@@ -518,7 +518,7 @@ function renderAvatarHtml(key, size = 54) {
 let myChar = 'EARTHLY';
 let mode = 'lobby';
 let peer = null, hostConns = [], joinConn = null, myPeerId = '';
-let joinInfo = { peerId: '', charKey: '' };
+let joinPlayers = []; // 升級支援最多 3 位客機（1 房主 + 3 客機 = 4 人）
 let celebrated = false;
 
 const G = {
@@ -539,7 +539,10 @@ function renderCharGrid() {
 }
 function selectChar(key) {
   myChar = key; beep(520, 0.06); renderCharGrid();
-  if (mode === 'join' && joinConn && joinConn.open) joinConn.send({ type: 'JOIN_HELLO', charKey: myChar, peerId: myPeerId });
+  if (mode === 'host') updateLobbyPlayersText();
+  if (mode === 'join' && joinConn && joinConn.open) {
+    joinConn.send({ type: 'JOIN_HELLO', charKey: myChar, peerId: myPeerId });
+  }
 }
 function setStatus(text, cls = '') {
   const bar = document.getElementById('statusBar');
@@ -552,7 +555,7 @@ function showView(name) {
 }
 function goHome() {
   if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
-  hostConns = []; joinConn = null; joinInfo = { peerId: '', charKey: '' };
+  hostConns = []; joinConn = null; joinPlayers = [];
   mode = 'lobby'; G.phase = 'IDLE'; G.pausedReason = ''; celebrated = false;
   document.getElementById('hostPanel').classList.add('hidden');
   document.getElementById('joinPanel').classList.add('hidden');
@@ -565,33 +568,58 @@ function playAgain() {
   else goHome();
 }
 
+function updateLobbyPlayersText() {
+  const names = [`房主：${myChar}`];
+  joinPlayers.forEach((p, idx) => names.push(`客機${idx + 1}：${p.charKey}`));
+  const aiCount = Math.max(0, 4 - names.length);
+  const el = document.getElementById('lobbyPlayers');
+  if (el) {
+    el.textContent = names.join('　｜　') + (aiCount > 0 ? `（開局自動補 ${aiCount} 隻 AI）` : '（4 人滿員！）');
+  }
+}
+
 function genRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   return Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
 }
 function createHostRoom() {
   if (peer) { try { peer.destroy(); } catch (_) {} }
-  mode = 'host'; joinInfo = { peerId: '', charKey: '' }; hostConns = [];
+  mode = 'host'; joinPlayers = []; hostConns = [];
   const code = genRoomCode();
   document.getElementById('hostPanel').classList.remove('hidden');
   document.getElementById('joinPanel').classList.add('hidden');
   document.getElementById('roomCodeDisplay').textContent = code;
-  document.getElementById('lobbyPlayers').textContent = `房主：${myChar}（等緊對手輸入房號…）`;
+  updateLobbyPlayersText();
   setStatus('建立房間中…');
   peer = new Peer('PB-' + code);
-  peer.on('open', id => { myPeerId = id; setStatus(`房間已開：${code}（等緊對手加入）`, 'ok'); });
+  peer.on('open', id => {
+    myPeerId = id;
+    setStatus(`房間已開：${code}（可加入最多 3 位對手）`, 'ok');
+  });
   peer.on('error', err => setStatus('開房失敗：' + (err.type || err.message), 'paused'));
   peer.on('connection', conn => {
-    if (hostConns.length >= 1) { conn.on('open', () => { conn.send({ type: 'ROOM_FULL' }); setTimeout(() => conn.close(), 300); }); return; }
+    // 升級：最多容納 3 位客機（1 房主 + 3 客機 = 4 人）
+    if (hostConns.length >= 3) {
+      conn.on('open', () => { conn.send({ type: 'ROOM_FULL' }); setTimeout(() => conn.close(), 300); });
+      return;
+    }
     hostConns.push(conn);
     conn.on('data', data => hostHandleMessage(conn, data));
     conn.on('close', () => {
-      hostConns = hostConns.filter(c => c !== conn); joinInfo = { peerId: '', charKey: '' };
+      const leftPlayer = joinPlayers.find(p => p.peerId === conn.peer);
+      hostConns = hostConns.filter(c => c !== conn);
+      joinPlayers = joinPlayers.filter(p => p.peerId !== conn.peer);
       if (G.phase !== 'IDLE' && G.phase !== 'DONE') {
-        G.phase = 'PAUSED'; G.pausedReason = '對手已斷線，已暫停計分'; renderGame();
+        const seat = leftPlayer ? G.seats.find(s => s.peerId === leftPlayer.peerId) : null;
+        if (seat) {
+          G.phase = 'PAUSED';
+          G.pausedReason = `玩家 ${seat.charKey} 已斷線，已暫停計分`;
+          broadcastState();
+          renderGame();
+        }
       } else {
-        document.getElementById('lobbyPlayers').textContent = `房主：${myChar}（對手已離開）`;
-        setStatus('對手已斷線', 'paused');
+        updateLobbyPlayersText();
+        setStatus(`有玩家離開（現有 ${1 + joinPlayers.length}/4 人）`, 'paused');
       }
     });
   });
@@ -616,24 +644,32 @@ function joinHostRoom() {
     });
     joinConn.on('data', data => clientHandleMessage(data));
     joinConn.on('close', () => {
-      if (G.phase !== 'IDLE' && G.phase !== 'DONE') { G.phase = 'PAUSED'; G.pausedReason = '與房主斷線，已暫停計分'; renderGame(); }
+      if (G.phase !== 'IDLE' && G.phase !== 'DONE') {
+        G.phase = 'PAUSED';
+        G.pausedReason = '與房主斷線，已暫停計分';
+        renderGame();
+      }
       setStatus('與房主斷線，已暫停計分', 'paused');
     });
   });
   peer.on('error', err => setStatus('加入失敗：' + (err.type || err.message), 'paused'));
 }
 
-function buildSeats(includeJoin) {
+function buildSeats(includeJoins) {
   const chosen = new Set([myChar]);
-  const seats = [{ charKey: myChar, kind: 'HOST', peerId: myPeerId || 'HOST' }];
-  if (includeJoin && joinInfo.peerId) {
-    let jChar = joinInfo.charKey;
-    if (!jChar || chosen.has(jChar)) jChar = CHAR_KEYS.find(k => !chosen.has(k));
-    chosen.add(jChar);
-    seats.push({ charKey: jChar, kind: 'JOIN', peerId: joinInfo.peerId });
+  const seats = [{ charKey: myChar, kind: 'HOST', peerId: myPeerId || 'HOST', label: '房主' }];
+  if (includeJoins && joinPlayers.length > 0) {
+    joinPlayers.slice(0, 3).forEach((jp, idx) => {
+      let jChar = jp.charKey;
+      if (!jChar || chosen.has(jChar)) jChar = CHAR_KEYS.find(k => !chosen.has(k));
+      chosen.add(jChar);
+      seats.push({ charKey: jChar, kind: 'JOIN', peerId: jp.peerId, label: `客機${idx + 1}` });
+    });
   }
   const pool = CHAR_KEYS.filter(k => !chosen.has(k)).sort(() => Math.random() - 0.5);
-  while (seats.length < 4) seats.push({ charKey: pool.pop(), kind: 'AI', peerId: 'AI' });
+  while (seats.length < 4) {
+    seats.push({ charKey: pool.pop(), kind: 'AI', peerId: 'AI-' + seats.length, label: '電腦 AI' });
+  }
   return seats;
 }
 function buildSoloSchedule(laps) {
@@ -674,10 +710,10 @@ function startSoloLeague() {
 function hostStartLeague() {
   if (mode !== 'host') return;
   celebrated = false;
-  const hasJoin = hostConns.length > 0 && !!joinInfo.peerId;
+  const hasJoins = joinPlayers.length > 0;
   G.laps = Number(document.getElementById('selLaps').value || 1);
-  G.seats = buildSeats(hasJoin);
-  G.schedule = hasJoin ? buildOnlineSchedule(G.laps) : buildSoloSchedule(G.laps);
+  G.seats = buildSeats(hasJoins);
+  G.schedule = hasJoins ? buildOnlineSchedule(G.laps) : buildSoloSchedule(G.laps);
   G.matchIdx = 0; G.standings = {};
   G.seats.forEach(s => G.standings[s.charKey] = { w: 0, d: 0, l: 0, pts: 0 });
   G.moves = {}; G.lastResult = null; G.pausedReason = '';
@@ -714,20 +750,25 @@ function startCurrentMatch() {
 function hostHandleMessage(conn, msg) {
   if (!msg || !msg.type) return;
   if (msg.type === 'JOIN_HELLO') {
-    joinInfo = { peerId: msg.peerId || conn.peer, charKey: msg.charKey || 'JUPIT' };
-    document.getElementById('lobbyPlayers').textContent = `房主：${myChar}　｜　已加入：${joinInfo.charKey}（其餘 2 格自動補 AI）`;
-    setStatus(`對手 ${joinInfo.charKey} 已加入，可以開局`, 'ok');
+    const pid = msg.peerId || conn.peer;
+    const ckey = msg.charKey || 'JUPIT';
+    const existing = joinPlayers.find(p => p.peerId === pid);
+    if (existing) existing.charKey = ckey;
+    else joinPlayers.push({ peerId: pid, charKey: ckey });
+    updateLobbyPlayersText();
+    setStatus(`現有 ${1 + joinPlayers.length}/4 位真人已入房`, 'ok');
   } else if (msg.type === 'CLIENT_MOVE') {
     if (G.phase !== 'PICK' || msg.matchIdx !== G.matchIdx) return;
     const m = G.schedule[G.matchIdx];
-    if (G.seats[m.p1Idx].kind === 'JOIN') G.moves[G.matchIdx].p1 = msg.skillIdx;
-    else if (G.seats[m.p2Idx].kind === 'JOIN') G.moves[G.matchIdx].p2 = msg.skillIdx;
+    const senderId = msg.peerId || conn.peer;
+    if (G.seats[m.p1Idx].peerId === senderId) G.moves[G.matchIdx].p1 = msg.skillIdx;
+    else if (G.seats[m.p2Idx].peerId === senderId) G.moves[G.matchIdx].p2 = msg.skillIdx;
     checkAndResolve();
   }
 }
 function clientHandleMessage(msg) {
   if (!msg || !msg.type) return;
-  if (msg.type === 'ROOM_FULL') { setStatus('房間已滿（4 人場最多 2 位真人）', 'paused'); return; }
+  if (msg.type === 'ROOM_FULL') { setStatus('房間已滿（最多 4 位真人）', 'paused'); return; }
   if (msg.type === 'STATE_SYNC') {
     Object.assign(G, {
       laps: msg.laps, seats: msg.seats, schedule: msg.schedule, matchIdx: msg.matchIdx,
@@ -738,19 +779,25 @@ function clientHandleMessage(msg) {
   }
 }
 
+function getMySeat() {
+  if (mode === 'join') return G.seats.find(s => s.peerId === myPeerId) || null;
+  return G.seats.find(s => s.kind === 'HOST') || null;
+}
+
 function pickSkill(skillIdx) {
   if (G.phase !== 'PICK') return;
   const m = G.schedule[G.matchIdx];
   const s1 = G.seats[m.p1Idx], s2 = G.seats[m.p2Idx];
-  const myKind = mode === 'join' ? 'JOIN' : 'HOST';
-  const amP1 = s1.kind === myKind, amP2 = s2.kind === myKind;
+  const mySeat = getMySeat();
+  if (!mySeat) return;
+  const amP1 = s1.peerId === mySeat.peerId, amP2 = s2.peerId === mySeat.peerId;
   if (!amP1 && !amP2) return;
   beep(660, 0.07, 'triangle');
   if (mode === 'join') {
     if (joinConn && joinConn.open) {
       if (amP1) G.moves[G.matchIdx].p1 = skillIdx;
       if (amP2) G.moves[G.matchIdx].p2 = skillIdx;
-      joinConn.send({ type: 'CLIENT_MOVE', matchIdx: G.matchIdx, skillIdx });
+      joinConn.send({ type: 'CLIENT_MOVE', matchIdx: G.matchIdx, skillIdx, peerId: myPeerId });
       renderGame();
     }
     return;
@@ -789,13 +836,12 @@ function hostNextMatch() {
   if (mode === 'join') return;
   G.matchIdx++; startCurrentMatch();
 }
-function roleLabel(kind) { return kind === 'HOST' ? '房主' : (kind === 'JOIN' ? '客機' : '電腦 AI'); }
 
 function renderGame() {
   showView('arena');
   const total = G.schedule.length || 1;
-  const myKind = mode === 'join' ? 'JOIN' : 'HOST';
-  const myCharInRoom = (G.seats.find(s => s.kind === myKind) || {}).charKey;
+  const mySeat = getMySeat();
+  const myCharInRoom = mySeat ? mySeat.charKey : null;
 
   const rows = Object.entries(G.standings).sort((a, b) => b[1].pts !== a[1].pts ? b[1].pts - a[1].pts : b[1].w - a[1].w);
   document.getElementById('standingsBody').innerHTML = rows.map(([k, v], i) => `
@@ -864,10 +910,11 @@ function renderGame() {
   document.getElementById('p2Avatar').innerHTML = renderAvatarHtml(s2.charKey, 86);
   document.getElementById('p1Name').textContent = s1.charKey;
   document.getElementById('p2Name').textContent = s2.charKey;
-  document.getElementById('p1RoleBadge').textContent = roleLabel(s1.kind);
-  document.getElementById('p2RoleBadge').textContent = roleLabel(s2.kind);
+  document.getElementById('p1RoleBadge').textContent = s1.label || s1.kind;
+  document.getElementById('p2RoleBadge').textContent = s2.label || s2.kind;
 
-  const amP1 = s1.kind === myKind, amP2 = s2.kind === myKind;
+  const amP1 = mySeat && (s1.peerId === mySeat.peerId);
+  const amP2 = mySeat && (s2.peerId === mySeat.peerId);
   const amIn = amP1 || amP2;
   const meSeat = amP2 ? s2 : s1;
   const oppSeat = amP2 ? s1 : s2;

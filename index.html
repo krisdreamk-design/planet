@@ -1,3 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>恆星大亂鬥 Planet Brawl</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --bg-deep: #070d1d; --bg-aurora1: #102a5c; --bg-aurora2: #1b4f72;
+    --ice: rgba(165, 243, 252, 0.14); --ice-border: rgba(165, 243, 252, 0.4);
+    --gold: #fbbf24; --win: #34d399; --lose: #f43f5e; --text: #f1f5f9;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang HK", "Microsoft JhengHei", sans-serif;
+    background: radial-gradient(circle at 20% 10%, var(--bg-aurora2), transparent 45%),
+                radial-gradient(circle at 80% 20%, #312e81, transparent 40%),
+                linear-gradient(180deg, var(--bg-aurora1) 0%, var(--bg-deep) 75%);
+    color: var(--text); overflow-x: hidden; touch-action: manipulation;
+  }
+  .app { max-width: 540px; margin: 0 auto; padding: 12px 12px 36px; }
+  .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--ice); border: 1px solid var(--ice-border); border-radius: 18px; padding: 10px 14px; margin-bottom: 12px; }
+  .brand { font-weight: 900; font-size: 1.05rem; color: #bae6fd; }
+  .icon-btn { border: 1px solid var(--ice-border); background: rgba(15, 23, 42, 0.7); color: #fff; border-radius: 999px; padding: 7px 12px; font-weight: 800; font-size: 0.82rem; cursor: pointer; }
+  .panel { background: var(--ice); border: 1px solid var(--ice-border); border-radius: 20px; padding: 14px; margin-bottom: 12px; box-shadow: 0 10px 28px rgba(0,0,0,0.35); }
+  .title-sm { text-align: center; font-weight: 900; font-size: 1rem; color: #e0f2fe; margin-bottom: 8px; }
+  .rule-strip { text-align: center; font-size: 0.92rem; font-weight: 800; background: rgba(15,23,42,0.65); border-radius: 999px; padding: 7px 10px; margin-bottom: 12px; border: 1px solid rgba(186,230,253,0.25); }
+  .mode-btn { width: 100%; padding: 15px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.25); color: #fff; font-size: 1.02rem; font-weight: 900; cursor: pointer; margin-bottom: 10px; }
+  .btn-solo { background: linear-gradient(90deg, #0ea5e9, #2563eb); }
+  .btn-host { background: linear-gradient(90deg, #a855f7, #ec4899); }
+  .btn-join { background: linear-gradient(90deg, #10b981, #059669); }
+  .opt-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+  .opt-row.two { grid-template-columns: 1fr 1fr; }
+  .opt-btn { padding: 9px 6px; border-radius: 12px; border: 1px solid var(--ice-border); background: rgba(15,23,42,0.65); color: #cbd5e1; font-weight: 800; font-size: 0.82rem; cursor: pointer; }
+  .opt-btn.active { background: #0284c7; color: #fff; border-color: #7dd3fc; }
+  .roster-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .char-card { background: rgba(15,23,42,0.7); border: 2px solid rgba(186,230,253,0.25); border-radius: 14px; padding: 8px 4px; text-align: center; cursor: pointer; }
+  .char-card.selected { border-color: var(--gold); box-shadow: 0 0 14px rgba(251,191,36,0.5); }
+  .char-card svg { width: 72px; height: 72px; display: block; margin: 0 auto 4px; }
+  .char-name { font-size: 0.78rem; font-weight: 900; }
+  .party-stage { position: relative; min-height: 150px; border-radius: 18px; background: radial-gradient(circle at 50% 25%, rgba(56,189,248,0.25), rgba(15,23,42,0.75)); border: 1px solid rgba(186,230,253,0.3); padding: 12px 8px; display: flex; flex-wrap: wrap; justify-content: space-around; align-items: flex-end; gap: 6px; overflow: hidden; }
+  .party-char { width: 72px; cursor: pointer; transition: transform 0.2s; }
+  .party-char:nth-child(odd) { animation: bobA 2.2s ease-in-out infinite; }
+  .party-char:nth-child(even) { animation: bobB 2.5s ease-in-out infinite; }
+  .party-char.jump { transform: translateY(-18px) scale(1.12) !important; }
+  @keyframes bobA { 0%,100%{transform:translateY(0) rotate(-2deg);} 50%{transform:translateY(-8px) rotate(2deg);} }
+  @keyframes bobB { 0%,100%{transform:translateY(-4px) rotate(2deg);} 50%{transform:translateY(3px) rotate(-2deg);} }
+  .progress-wrap { margin-bottom: 10px; }
+  .progress-meta { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 800; color: #bae6fd; margin-bottom: 5px; }
+  .progress-bar { height: 10px; border-radius: 999px; background: rgba(15,23,42,0.8); overflow: hidden; border: 1px solid rgba(186,230,253,0.3); }
+  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #fbbf24); transition: width 0.3s; }
+  .arena { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; text-align: center; padding: 10px 4px; min-height: 150px; }
+  .fighter svg { width: 104px; height: 104px; transition: transform 0.35s ease; }
+  .fighter.dash-l svg { transform: translateX(65px) scale(1.08); }
+  .fighter.dash-r svg { transform: translateX(-65px) scale(1.08); }
+  .fighter.win svg { transform: translateY(-14px) scale(1.12); }
+  .fighter.lose svg { transform: translateX(-12px) rotate(-8deg); opacity: 0.75; }
+  .clash-fx { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) scale(0); font-size: 2.2rem; pointer-events: none; transition: transform 0.2s; }
+  .clash-fx.show { transform: translate(-50%,-50%) scale(1.35); }
+  .shake { animation: shakeAnim 0.35s ease; }
+  @keyframes shakeAnim { 0%,100%{transform:translateX(0);} 25%{transform:translateX(-8px);} 75%{transform:translateX(8px);} }
+  .skill-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .opp-box { background: rgba(244,63,94,0.16); border: 1px solid rgba(244,63,94,0.45); border-radius: 14px; padding: 8px; margin-bottom: 10px; }
+  .opp-chip { background: rgba(15,23,42,0.75); border-radius: 10px; padding: 6px; text-align: center; font-size: 0.82rem; font-weight: 800; }
+  .pick-btn { padding: 14px 8px; border-radius: 16px; border: 2px solid #7dd3fc; background: linear-gradient(160deg, #0369a1, #1e3a8a); color: #fff; font-weight: 900; font-size: 0.96rem; cursor: pointer; }
+  .pick-btn:disabled { opacity: 0.5; }
+  .result-box { margin-top: 10px; padding: 12px; border-radius: 14px; text-align: center; font-size: 1.25rem; font-weight: 900; display: none; }
+  .res-win { display: block; background: rgba(52,211,153,0.25); border: 2px solid var(--win); color: #a7f3d0; }
+  .res-draw { display: block; background: rgba(148,163,184,0.25); border: 2px solid #cbd5e1; color: #f8fafc; }
+  .res-lose { display: block; background: rgba(244,63,94,0.25); border: 2px solid var(--lose); color: #fecdd3; }
+  .primary-btn { width: 100%; padding: 14px; border-radius: 14px; border: none; margin-top: 10px; background: linear-gradient(90deg, #0ea5e9, #6366f1); color: #fff; font-size: 1rem; font-weight: 900; cursor: pointer; }
+  .primary-btn:disabled { opacity: 0.45; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  th, td { padding: 7px 4px; text-align: center; border-bottom: 1px solid rgba(186,230,253,0.2); }
+  .room-code { font-size: 2rem; font-weight: 900; letter-spacing: 6px; color: var(--gold); text-align: center; }
+  input.code-input { width: 100%; padding: 12px; border-radius: 12px; border: 2px solid var(--ice-border); background: rgba(15,23,42,0.8); color: #fff; font-size: 1.3rem; text-align: center; letter-spacing: 6px; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top-bar">
+    <div class="brand">❄️ 恆星大亂鬥 Planet Brawl</div>
+    <div style="display:flex; gap:6px;">
+      <button class="icon-btn" onclick="goHome()">首頁</button>
+      <button class="icon-btn" id="soundBtn" onclick="toggleSound()">🔊</button>
+    </div>
+  </div>
+
+  <div id="screenHome" class="screen active">
+    <div class="panel">
+      <div class="title-sm">揀一個模式開始玩！（共 12 位角色）</div>
+      <div class="rule-strip">✊ 贏 ✌️ ・ ✌️ 贏 🖐️ ・ 🖐️ 贏 ✊</div>
+      <button class="mode-btn btn-solo" onclick="openSoloPick()">🤖 1人玩（對電腦）</button>
+      <button class="mode-btn btn-host" onclick="openHostSetup()">🏠 開新房間（2-8人連線）</button>
+      <button class="mode-btn btn-join" onclick="showScreen('screenJoin')">🔑 輸入房間碼加入</button>
+    </div>
+    <div class="panel">
+      <div class="title-sm">✨ 星空派對（撳公仔會跳起！）</div>
+      <div class="party-stage" id="partyStage"></div>
+    </div>
+  </div>
+
+  <div id="screenPick" class="screen">
+    <div class="panel">
+      <div class="title-sm">請揀一個角色，開始進行比賽！</div>
+      <div class="opt-row" id="sizeRow">
+        <button class="opt-btn active" onclick="setLeagueSize(4,this)">4人聯賽</button>
+        <button class="opt-btn" onclick="setLeagueSize(6,this)">6人聯賽</button>
+        <button class="opt-btn" onclick="setLeagueSize(8,this)">8人聯賽</button>
+      </div>
+      <div class="opt-row two">
+        <button class="opt-btn active" id="lap1Btn" onclick="setLaps(1)">單循環</button>
+        <button class="opt-btn" id="lap2Btn" onclick="setLaps(2)">雙循環</button>
+      </div>
+      <div id="hostRoomBox" style="display:none; margin-bottom:8px;">
+        <div class="room-code" id="hostCodeText">----</div>
+        <div class="title-sm" id="hostCountText">已連線：1 / 8 人</div>
+      </div>
+      <div class="roster-grid" id="rosterGrid"></div>
+      <button class="primary-btn" id="startBtn" disabled onclick="startGame()">開始比賽！</button>
+    </div>
+  </div>
+
+  <div id="screenJoin" class="screen">
+    <div class="panel">
+      <div class="title-sm">輸入 4 位數房間碼</div>
+      <input class="code-input" id="joinCodeInput" maxlength="4" inputmode="numeric" placeholder="1234">
+      <button class="primary-btn" onclick="joinRoom()">加入房間</button>
+      <div class="title-sm" id="joinStatus" style="margin-top:10px; color:#fbbf24;"></div>
+    </div>
+  </div>
+
+  <div id="screenBattle" class="screen">
+    <div class="panel" id="battlePanel">
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span id="matchCounter">第 1 / 6 場</span>
+          <span id="lapBadge">第 1 循環</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+      <div class="arena">
+        <div class="fighter" id="myFighter"><div id="mySvg"></div><div class="char-name" id="myName"></div></div>
+        <div style="font-weight:900; color:var(--gold); font-size:1.2rem;">VS</div>
+        <div class="fighter" id="oppFighter"><div id="oppSvg"></div><div class="char-name" id="oppName"></div></div>
+        <div class="clash-fx" id="clashFx">💥</div>
+      </div>
+      <div class="opp-box">
+        <div class="title-sm" style="font-size:0.82rem; color:#fecdd3; margin-bottom:5px;">對手有這 2 招</div>
+        <div class="skill-row" id="oppSkills"></div>
+      </div>
+      <div class="title-sm" style="font-size:0.88rem; margin-bottom:6px;">請揀你要出邊一招！</div>
+      <div class="skill-row" id="mySkills"></div>
+      <div class="result-box" id="resultBox"></div>
+      <button class="primary-btn" id="nextBtn" style="display:none;" onclick="nextMatch()">下一場</button>
+    </div>
+    <div class="panel">
+      <div class="title-sm">🏆 積分榜（贏3 / 和1 / 輸0）</div>
+      <table>
+        <thead><tr><th>#</th><th>角色</th><th>勝</th><th>和</th><th>負</th><th>分</th></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="screenFinal" class="screen">
+    <div class="panel" style="text-align:center;">
+      <div style="font-size:2.6rem;">🏆</div>
+      <h2 id="finalTitle" style="color:var(--gold); margin:6px 0;"></h2>
+      <div id="finalSub" style="font-weight:800; margin-bottom:10px;"></div>
+      <table>
+        <thead><tr><th>#</th><th>角色</th><th>勝</th><th>和</th><th>負</th><th>分</th></tr></thead>
+        <tbody id="finalBody"></tbody>
+      </table>
+      <button class="primary-btn" onclick="goHome()">再玩一輪</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const TYPE_META = {
   ATK: { icon: '✊', label: '揼', beats: 'SPE' },

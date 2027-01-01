@@ -8,15 +8,12 @@
   <style>
     :root {
       --bg1: #0b1120;
-      --bg2: #1e1b4b;
-      --card: rgba(30, 41, 59, 0.85);
+      --card: rgba(30, 41, 59, 0.88);
       --card-border: rgba(148, 163, 184, 0.25);
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --win: #22c55e;
-      --draw: #facc15;
-      --lose: #ef4444;
+      --gold: #facc15;
       --warn: #d97706;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -27,6 +24,7 @@
       color: var(--text);
       background: radial-gradient(circle at top, #1e3a8a 0%, var(--bg1) 55%, #020617 100%);
       padding-bottom: 40px;
+      overflow-x: hidden;
     }
     .status-bar {
       position: sticky;
@@ -38,280 +36,138 @@
       padding: 8px 12px;
       font-size: 13px;
       font-weight: 800;
-      letter-spacing: 0.3px;
     }
     .status-bar.waiting { background: #1e293b; color: #fde047; }
     .status-bar.paused { background: var(--warn); color: #fff; }
     .status-bar.ok { background: #0f766e; color: #fff; }
 
-    .container {
-      max-width: 520px;
-      margin: 0 auto;
-      padding: 12px;
-    }
+    .container { max-width: 520px; margin: 0 auto; padding: 12px; position: relative; z-index: 2; }
     .header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 16px;
-      padding: 10px 14px;
-      margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--card); border: 1px solid var(--card-border);
+      border-radius: 16px; padding: 10px 14px; margin-bottom: 12px;
     }
-    .title {
-      font-size: 17px;
-      font-weight: 900;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
+    .title { font-size: 17px; font-weight: 900; display: flex; align-items: center; gap: 6px; }
     .btn {
-      border: none;
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-weight: 800;
-      font-size: 14px;
-      color: #fff;
-      background: #334155;
-      cursor: pointer;
-      transition: transform 0.08s ease, opacity 0.15s ease;
+      border: none; border-radius: 12px; padding: 10px 14px;
+      font-weight: 800; font-size: 14px; color: #fff; background: #334155;
+      cursor: pointer; transition: transform 0.08s ease, opacity 0.15s ease;
     }
-    .btn:active { transform: scale(0.97); }
+    .btn:active { transform: scale(0.96); }
     .btn:disabled { opacity: 0.45; pointer-events: none; }
     .btn-primary { background: linear-gradient(135deg, #2563eb, #0284c7); }
     .btn-green { background: linear-gradient(135deg, #16a34a, #059669); }
     .btn-warn { background: linear-gradient(135deg, #d97706, #b45309); }
+    .btn-gold { background: linear-gradient(135deg, #f59e0b, #eab308); color: #0f172a; }
     .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 10px; }
 
     .card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 18px;
-      padding: 14px;
-      margin-bottom: 12px;
-      backdrop-filter: blur(8px);
+      background: var(--card); border: 1px solid var(--card-border);
+      border-radius: 18px; padding: 14px; margin-bottom: 12px; backdrop-filter: blur(8px);
     }
     .hidden { display: none !important; }
-
-    .label {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--muted);
-      margin-bottom: 6px;
-      display: block;
-    }
+    .label { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; display: block; }
     .row { display: flex; gap: 8px; align-items: center; }
     .row > * { flex: 1; }
     input, select {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: 1px solid var(--card-border);
-      background: #0f172a;
-      color: #fff;
-      font-size: 14px;
-      font-weight: 700;
+      width: 100%; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--card-border); background: #0f172a; color: #fff;
+      font-size: 14px; font-weight: 700;
     }
 
-    .char-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin-top: 8px;
-    }
+    .char-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
     .char-item {
-      background: #0f172a;
-      border: 2px solid transparent;
-      border-radius: 14px;
-      padding: 8px 4px;
-      text-align: center;
-      cursor: pointer;
+      background: #0f172a; border: 2px solid transparent; border-radius: 14px;
+      padding: 8px 4px; text-align: center; cursor: pointer;
     }
-    .char-item.selected {
-      border-color: var(--accent);
-      background: rgba(56, 189, 248, 0.15);
-    }
-    .char-avatar {
-      width: 48px;
-      height: 48px;
-      margin: 0 auto 4px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 12px;
-      overflow: hidden;
-    }
-    .char-avatar img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-    .char-name {
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.3px;
-    }
+    .char-item.selected { border-color: var(--accent); background: rgba(56, 189, 248, 0.15); }
+    .char-avatar { width: 48px; height: 48px; margin: 0 auto 4px; display: flex; align-items: center; justify-content: center; }
+    .char-name { font-size: 10px; font-weight: 800; }
 
     .room-code-box {
-      background: #0f172a;
-      border: 1px dashed var(--accent);
-      border-radius: 12px;
-      padding: 10px;
-      text-align: center;
-      font-size: 20px;
-      font-weight: 900;
-      letter-spacing: 3px;
-      color: var(--accent);
-      margin: 8px 0;
+      background: #0f172a; border: 1px dashed var(--accent); border-radius: 12px;
+      padding: 10px; text-align: center; font-size: 20px; font-weight: 900;
+      letter-spacing: 3px; color: var(--accent); margin: 8px 0;
     }
 
-    .arena-top {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12px;
-      font-weight: 800;
-      color: #cbd5e1;
-      margin-bottom: 6px;
-    }
-    .progress-bg {
-      height: 8px;
-      background: #0f172a;
-      border-radius: 999px;
-      overflow: hidden;
-      margin-bottom: 14px;
-    }
-    .progress-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #38bdf8, #facc15);
-      width: 0%;
-      transition: width 0.3s ease;
-    }
-    .fighters {
-      display: flex;
-      align-items: center;
-      justify-content: space-around;
-      margin: 10px 0 14px;
-    }
-    .fighter {
-      text-align: center;
-      width: 40%;
-    }
-    .fighter-img {
-      width: 84px;
-      height: 84px;
-      margin: 0 auto 6px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .fighter-badge {
-      display: inline-block;
-      font-size: 10px;
-      font-weight: 800;
-      padding: 2px 7px;
-      border-radius: 999px;
-      margin-top: 3px;
-      background: #334155;
-      color: #e2e8f0;
-    }
-    .vs {
-      font-size: 22px;
-      font-weight: 900;
-      color: #fbbf24;
-    }
+    .arena-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; color: #cbd5e1; margin-bottom: 6px; }
+    .progress-bg { height: 8px; background: #0f172a; border-radius: 999px; overflow: hidden; margin-bottom: 14px; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #facc15); width: 0%; transition: width 0.3s ease; }
+
+    .fighters { display: flex; align-items: center; justify-content: space-around; margin: 10px 0 14px; }
+    .fighter { text-align: center; width: 40%; }
+    .fighter-img { width: 84px; height: 84px; margin: 0 auto 6px; display: flex; align-items: center; justify-content: center; transition: transform 0.2s ease; }
+    .fighter-badge { display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-top: 3px; background: #334155; color: #e2e8f0; }
+    .vs { font-size: 22px; font-weight: 900; color: #fbbf24; }
 
     .opp-preview {
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid rgba(244, 63, 94, 0.35);
-      border-radius: 14px;
-      padding: 10px;
-      margin-bottom: 12px;
-      text-align: center;
+      background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(244, 63, 94, 0.35);
+      border-radius: 14px; padding: 10px; margin-bottom: 12px; text-align: center;
     }
-    .opp-preview-title {
-      font-size: 12px;
-      font-weight: 800;
-      color: #fda4af;
-      margin-bottom: 6px;
-    }
-    .skill-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .skill-pill {
-      background: #1e293b;
-      border-radius: 10px;
-      padding: 8px;
-      font-size: 12px;
-      font-weight: 800;
-      text-align: center;
-    }
+    .opp-preview-title { font-size: 12px; font-weight: 800; color: #fda4af; margin-bottom: 6px; }
+    .skill-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .skill-pill { background: #1e293b; border-radius: 10px; padding: 8px; font-size: 12px; font-weight: 800; text-align: center; }
     .skill-btn {
-      padding: 14px 10px;
-      border-radius: 14px;
-      border: 2px solid rgba(56, 189, 248, 0.4);
-      background: #0f172a;
-      color: #fff;
-      font-size: 14px;
-      font-weight: 900;
-      cursor: pointer;
+      padding: 14px 10px; border-radius: 14px; border: 2px solid rgba(56, 189, 248, 0.4);
+      background: #0f172a; color: #fff; font-size: 14px; font-weight: 900; cursor: pointer;
     }
     .skill-btn:active { transform: scale(0.96); }
     .skill-btn:disabled { opacity: 0.4; pointer-events: none; }
 
     .result-box {
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 12px;
+      background: rgba(15, 23, 42, 0.92); border: 2px solid rgba(56, 189, 248, 0.5);
+      border-radius: 14px; padding: 12px; text-align: center; margin-top: 12px;
+      animation: popIn 0.25s ease;
+    }
+    .result-box.win { border-color: #22c55e; background: rgba(20, 83, 45, 0.55); }
+    .result-box.lose { border-color: #ef4444; background: rgba(127, 29, 29, 0.45); }
+    .result-title { font-size: 20px; font-weight: 900; margin-bottom: 4px; }
+    .result-sub { font-size: 13px; color: #e2e8f0; margin-bottom: 10px; }
+
+    .champ-card {
       text-align: center;
-      margin-top: 12px;
+      background: linear-gradient(160deg, rgba(234, 179, 8, 0.22), rgba(30, 41, 59, 0.95) 55%);
+      border: 2px solid var(--gold);
+      border-radius: 20px;
+      padding: 20px 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 0 28px rgba(250, 204, 21, 0.25);
+      animation: popIn 0.35s ease;
     }
-    .result-title {
-      font-size: 18px;
-      font-weight: 900;
-      margin-bottom: 4px;
+    .champ-crown { font-size: 38px; line-height: 1; margin-bottom: 4px; animation: bounce 1.2s infinite; }
+    .champ-avatar { width: 104px; height: 104px; margin: 8px auto; filter: drop-shadow(0 0 14px rgba(250, 204, 21, 0.5)); }
+    .champ-title { font-size: 22px; font-weight: 900; color: var(--gold); margin: 4px 0; }
+    .champ-sub { font-size: 13px; color: #e2e8f0; margin-bottom: 14px; }
+
+    @keyframes popIn {
+      from { transform: scale(0.88); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
     }
-    .result-sub {
-      font-size: 13px;
-      color: #cbd5e1;
-      margin-bottom: 10px;
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-7px); }
     }
 
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
+    .confetti-layer { position: fixed; inset: 0; pointer-events: none; z-index: 99; overflow: hidden; }
+    .confetti {
+      position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px;
+      animation: fall linear forwards;
     }
-    th, td {
-      padding: 8px 4px;
-      text-align: center;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+    @keyframes fall {
+      to { transform: translateY(105vh) rotate(720deg); opacity: 0.9; }
     }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 4px; text-align: center; border-bottom: 1px solid rgba(148, 163, 184, 0.15); }
     th { color: var(--muted); font-size: 12px; }
     td:nth-child(2), th:nth-child(2) { text-align: left; }
-    .me-row { background: rgba(56, 189, 248, 0.14); font-weight: 900; }
-
-    .hint {
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.45;
-      margin-top: 6px;
-    }
-    .rules-tag {
-      font-size: 11px;
-      text-align: center;
-      color: #cbd5e1;
-      background: rgba(15, 23, 42, 0.65);
-      border-radius: 10px;
-      padding: 6px;
-      margin-top: 8px;
-    }
+    .me-row { background: rgba(56, 189, 248, 0.15); font-weight: 900; }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.45; margin-top: 6px; }
+    .rules-tag { font-size: 11px; text-align: center; color: #cbd5e1; background: rgba(15, 23, 42, 0.65); border-radius: 10px; padding: 6px; margin-top: 8px; }
   </style>
 </head>
 <body>
+  <div id="confettiLayer" class="confetti-layer"></div>
   <div id="statusBar" class="status-bar">準備就緒</div>
 
   <div class="container">
@@ -323,7 +179,7 @@
       </div>
     </div>
 
-    <!-- 首頁 / 大廳 -->
+    <!-- 大廳 -->
     <div id="viewLobby">
       <div class="card">
         <span class="label">1. 揀你嘅代表星球（12 選 1）</span>
@@ -343,9 +199,7 @@
           </div>
           <div>
             <span class="label">對戰人數</span>
-            <select id="selSize" disabled>
-              <option value="4">4 人聯賽</option>
-            </select>
+            <select id="selSize" disabled><option value="4">4 人聯賽</option></select>
           </div>
         </div>
       </div>
@@ -366,9 +220,7 @@
           <span class="label">房間號碼（將呢 4 個字畀對手輸入）</span>
           <div id="roomCodeDisplay" class="room-code-box">----</div>
           <div id="lobbyPlayers" class="hint" style="margin-bottom:10px;">等緊對手加入…</div>
-          <button class="btn btn-primary" style="width:100%;" id="btnStartOnline" onclick="hostStartLeague()">
-            開始 4 人聯賽（真人 + AI 補位）
-          </button>
+          <button class="btn btn-primary" style="width:100%;" onclick="hostStartLeague()">開始 4 人聯賽（真人 + AI 補位）</button>
         </div>
 
         <div id="joinPanel" class="hidden" style="margin-top:12px;">
@@ -379,7 +231,18 @@
 
     <!-- 對戰區 -->
     <div id="viewArena" class="hidden">
-      <div class="card">
+      <div id="champCard" class="champ-card hidden">
+        <div class="champ-crown">👑</div>
+        <div id="champAvatar" class="champ-avatar"></div>
+        <div id="champTitle" class="champ-title">總冠軍：-</div>
+        <div id="champSub" class="champ-sub">-</div>
+        <div class="row">
+          <button class="btn btn-gold" onclick="playAgain()">再來一局</button>
+          <button class="btn" onclick="goHome()">返回首頁</button>
+        </div>
+      </div>
+
+      <div id="matchCard" class="card">
         <div class="arena-top">
           <span id="matchCounter">第 1 / 3 場</span>
           <span id="lapBadge">第 1 循環</span>
@@ -405,9 +268,7 @@
           <div id="oppSkillsRow" class="skill-row"></div>
         </div>
 
-        <div style="text-align:center;font-size:13px;font-weight:800;margin-bottom:8px;" id="pickPrompt">
-          請揀你要出邊一招！
-        </div>
+        <div style="text-align:center;font-size:13px;font-weight:800;margin-bottom:8px;" id="pickPrompt">請揀你要出邊一招！</div>
         <div id="mySkillsRow" class="skill-row"></div>
 
         <div id="resultBox" class="result-box hidden">
@@ -421,14 +282,7 @@
         <div style="text-align:center;font-weight:900;margin-bottom:8px;">🏆 積分榜（贏3 / 和1 / 輸0）</div>
         <table>
           <thead>
-            <tr>
-              <th>#</th>
-              <th>角色</th>
-              <th>勝</th>
-              <th>和</th>
-              <th>負</th>
-              <th>分</th>
-            </tr>
+            <tr><th>#</th><th>角色</th><th>勝</th><th>和</th><th>負</th><th>分</th></tr>
           </thead>
           <tbody id="standingsBody"></tbody>
         </table>
@@ -437,7 +291,6 @@
   </div>
 
 <script>
-// ========== 角色與規則 ==========
 const TYPE_META = {
   ATK: { icon: '✊', label: '攻擊', beats: 'SPE' },
   DEF: { icon: '🖐️', label: '防禦', beats: 'ATK' },
@@ -445,33 +298,28 @@ const TYPE_META = {
 };
 
 const CHARS = {
-  EARTHLY: { name: 'EARTHLY', color: '#38bdf8', ring: '#22c55e', skills: [{ name: '地核重擊', type: 'ATK' }, { name: '海洋護盾', type: 'DEF' }] },
-  JUPIT:   { name: 'JUPIT',   color: '#f59e0b', ring: '#ef4444', skills: [{ name: '大紅斑拳', type: 'ATK' }, { name: '氣旋閃電', type: 'SPE' }] },
-  SATURNA: { name: 'SATURNA', color: '#fde047', ring: '#a855f7', skills: [{ name: '星環防壁', type: 'DEF' }, { name: '光環突襲', type: 'SPE' }] },
-  URAN:    { name: 'URAN',    color: '#67e8f9', ring: '#38bdf8', skills: [{ name: '冰晶護盾', type: 'DEF' }, { name: '側旋衝刺', type: 'SPE' }] },
-  SUNLY:   { name: 'SUNLY',   color: '#fb923c', ring: '#facc15', skills: [{ name: '耀斑爆破', type: 'ATK' }, { name: '日冕守護', type: 'DEF' }] },
-  MOONLY:  { name: 'MOONLY',  color: '#cbd5e1', ring: '#64748b', skills: [{ name: '潮汐引力', type: 'DEF' }, { name: '月影瞬步', type: 'SPE' }] },
-  BALLOMI: { name: 'BALLOMI', color: '#f472b6', ring: '#fb7185', skills: [{ name: '氣球重壓', type: 'ATK' }, { name: '彈力護層', type: 'DEF' }] },
-  BAOBAO:  { name: 'BAOBAO',  color: '#a78bfa', ring: '#c084fc', skills: [{ name: '星雲衝撞', type: 'ATK' }, { name: '閃耀跳躍', type: 'SPE' }] },
-  NOTEBO:  { name: 'NOTEBO',  color: '#60a5fa', ring: '#3b82f6', skills: [{ name: '音符速射', type: 'SPE' }, { name: '樂章屏障', type: 'DEF' }] },
-  HATEE:   { name: 'HATEE',   color: '#ef4444', ring: '#991b1b', skills: [{ name: '怒火鐵拳', type: 'ATK' }, { name: '黑霧閃避', type: 'SPE' }] },
-  FISA:    { name: 'FISA',    color: '#2dd4bf', ring: '#0d9488', skills: [{ name: '浪花護罩', type: 'DEF' }, { name: '水箭連發', type: 'SPE' }] },
-  CRYSTAL: { name: 'CRYSTAL', color: '#e879f9', ring: '#d946ef', skills: [{ name: '晶鑽斬擊', type: 'ATK' }, { name: '稜鏡折射', type: 'DEF' }] }
+  EARTHLY: { name: 'EARTHLY', skills: [{ name: '地核重擊', type: 'ATK' }, { name: '海洋護盾', type: 'DEF' }] },
+  JUPIT:   { name: 'JUPIT',   skills: [{ name: '大紅斑拳', type: 'ATK' }, { name: '氣旋閃電', type: 'SPE' }] },
+  SATURNA: { name: 'SATURNA', skills: [{ name: '星環防壁', type: 'DEF' }, { name: '光環突襲', type: 'SPE' }] },
+  URAN:    { name: 'URAN',    skills: [{ name: '冰晶護盾', type: 'DEF' }, { name: '側旋衝刺', type: 'SPE' }] },
+  SUNLY:   { name: 'SUNLY',   skills: [{ name: '耀斑爆破', type: 'ATK' }, { name: '日冕守護', type: 'DEF' }] },
+  MOONLY:  { name: 'MOONLY',  skills: [{ name: '潮汐引力', type: 'DEF' }, { name: '月影瞬步', type: 'SPE' }] },
+  BALLOMI: { name: 'BALLOMI', skills: [{ name: '氣球重壓', type: 'ATK' }, { name: '彈力護層', type: 'DEF' }] },
+  BAOBAO:  { name: 'BAOBAO',  skills: [{ name: '星雲衝撞', type: 'ATK' }, { name: '閃耀跳躍', type: 'SPE' }] },
+  NOTEBO:  { name: 'NOTEBO',  skills: [{ name: '音符速射', type: 'SPE' }, { name: '樂章屏障', type: 'DEF' }] },
+  HATEE:   { name: 'HATEE',   skills: [{ name: '怒火鐵拳', type: 'ATK' }, { name: '黑霧閃避', type: 'SPE' }] },
+  FISA:    { name: 'FISA',    skills: [{ name: '浪花護罩', type: 'DEF' }, { name: '水箭連發', type: 'SPE' }] },
+  CRYSTAL: { name: 'CRYSTAL', skills: [{ name: '晶鑽斬擊', type: 'ATK' }, { name: '稜鏡折射', type: 'DEF' }] }
 };
 const CHAR_KEYS = Object.keys(CHARS);
 
-// 音效
 let soundOn = true;
-const audioCtx = () => {
-  if (!window._ac) window._ac = new (window.AudioContext || window.webkitAudioContext)();
-  return window._ac;
-};
+const audioCtx = () => { if (!window._ac) window._ac = new (window.AudioContext || window.webkitAudioContext)(); return window._ac; };
 function beep(freq = 440, dur = 0.08, type = 'sine') {
   if (!soundOn) return;
   try {
     const ctx = audioCtx();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
+    const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.value = freq;
     g.gain.setValueAtTime(0.08, ctx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
@@ -479,68 +327,150 @@ function beep(freq = 440, dur = 0.08, type = 'sine') {
     o.start(); o.stop(ctx.currentTime + dur);
   } catch (_) {}
 }
+function playFanfare() {
+  [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.18, 'triangle'), i * 110));
+}
 function toggleSound() {
   soundOn = !soundOn;
   document.getElementById('btnSound').textContent = soundOn ? '🔊' : '🔇';
 }
-
-// 繪製角色（有 assets/*.png 就顯示真圖，冇就跌返簡單星球 SVG）
-function charSvg(key, size = 48) {
-  const c = CHARS[key] || CHARS.EARTHLY;
-  return `
-  <svg viewBox="0 0 80 80" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
-    <circle cx="40" cy="36" r="24" fill="${c.color}" stroke="#0f172a" stroke-width="4"/>
-    <path d="M22 30 Q40 20 58 30" fill="none" stroke="${c.ring}" stroke-width="5" stroke-linecap="round" opacity="0.65"/>
-    <circle cx="32" cy="36" r="3.8" fill="#0f172a"/>
-    <circle cx="48" cy="36" r="3.8" fill="#0f172a"/>
-    <path d="M34 45 Q40 50 46 45" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
-    <rect x="26" y="60" width="28" height="14" rx="7" fill="${c.ring}" stroke="#0f172a" stroke-width="3.5"/>
-  </svg>`;
+function launchConfetti() {
+  const layer = document.getElementById('confettiLayer');
+  layer.innerHTML = '';
+  const colors = ['#facc15', '#38bdf8', '#22c55e', '#f472b6', '#fb923c', '#a78bfa'];
+  for (let i = 0; i < 42; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti';
+    el.style.left = Math.random() * 100 + 'vw';
+    el.style.background = colors[i % colors.length];
+    el.style.animationDuration = (1.6 + Math.random() * 1.4) + 's';
+    el.style.animationDelay = (Math.random() * 0.4) + 's';
+    layer.appendChild(el);
+  }
+  setTimeout(() => { layer.innerHTML = ''; }, 3600);
 }
+
+// 12 隻角色專屬外形 SVG（日後上載 assets/*.png 會自動優先用真圖）
+function charSvg(key, size = 48) {
+  const shapes = {
+    EARTHLY: `
+      <circle cx="40" cy="38" r="24" fill="#38bdf8" stroke="#0f172a" stroke-width="3.5"/>
+      <path d="M26 24c6 2 8 8 4 12s-10 4-11 0 1-14 7-12zM44 30c8 0 14 8 10 16s-12 6-14 0 0-16 4-16z" fill="#22c55e"/>
+      <path d="M22 22h12M48 48h10" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity="0.85"/>
+      <circle cx="32" cy="37" r="3.4" fill="#0f172a"/><circle cx="48" cy="37" r="3.4" fill="#0f172a"/>
+      <path d="M34 45q6 5 12 0" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      <rect x="26" y="61" width="28" height="12" rx="6" fill="#f8fafc" stroke="#0f172a" stroke-width="3"/>`,
+    JUPIT: `
+      <circle cx="40" cy="38" r="24" fill="#f59e0b" stroke="#0f172a" stroke-width="3.5"/>
+      <path d="M18 30h44M17 40h46M20 49h40" stroke="#b45309" stroke-width="3.5" opacity="0.65"/>
+      <ellipse cx="48" cy="39" rx="8" ry="6" fill="#ef4444" stroke="#7f1d1d" stroke-width="2.5"/>
+      <circle cx="31" cy="37" r="3.6" fill="#0f172a"/>
+      <path d="M27 30l8 3" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      <path d="M34 47q6 3 12-1" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      <rect x="25" y="61" width="30" height="12" rx="6" fill="#facc15" stroke="#0f172a" stroke-width="3"/>`,
+    SATURNA: `
+      <ellipse cx="40" cy="40" rx="35" ry="10" transform="rotate(-14 40 40)" fill="none" stroke="#a855f7" stroke-width="6"/>
+      <circle cx="40" cy="38" r="22" fill="#fde047" stroke="#0f172a" stroke-width="3.5"/>
+      <path d="M14 44c18 8 36 8 52-4" fill="none" stroke="#c084fc" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="32" cy="36" r="3.4" fill="#0f172a"/><circle cx="48" cy="36" r="3.4" fill="#0f172a"/>
+      <path d="M35 44q5 4 10 0" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      <rect x="27" y="60" width="26" height="13" rx="6" fill="#a855f7" stroke="#0f172a" stroke-width="3"/>`,
+    URAN: `
+      <ellipse cx="40" cy="38" rx="9" ry="33" transform="rotate(-22 40 38)" fill="none" stroke="#bae6fd" stroke-width="4"/>
+      <polygon points="32,16 36,6 40,14 44,6 48,16" fill="#e0f2fe" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="40" cy="38" r="22" fill="#67e8f9" stroke="#0f172a" stroke-width="3.5"/>
+      <circle cx="32" cy="37" r="3.4" fill="#0f172a"/><circle cx="48" cy="37" r="3.4" fill="#0f172a"/>
+      <path d="M34 45h12" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      <rect x="27" y="60" width="26" height="13" rx="6" fill="#38bdf8" stroke="#0f172a" stroke-width="3"/>`,
+    SUNLY: `
+      <path d="M40 4l6 10 12-4-2 12 12 4-8 10 8 10-12 4 2 12-12-4-6 10-6-10-12 4 2-12-12-4 8-10-8-10 12-4-2-12 12 4z" fill="#facc15" stroke="#0f172a" stroke-width="2.8"/>
+      <circle cx="40" cy="38" r="20" fill="#fb923c" stroke="#0f172a" stroke-width="3.5"/>
+      <circle cx="32" cy="36" r="3.5" fill="#0f172a"/><circle cx="48" cy="36" r="3.5" fill="#0f172a"/>
+      <path d="M33 45q7 6 14 0" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      <rect x="27" y="60" width="26" height="12" rx="6" fill="#ef4444" stroke="#0f172a" stroke-width="3"/>`,
+    MOONLY: `
+      <circle cx="40" cy="38" r="23" fill="#cbd5e1" stroke="#0f172a" stroke-width="3.5"/>
+      <circle cx="28" cy="26" r="4" fill="#94a3b8"/><circle cx="52" cy="48" r="5" fill="#94a3b8"/><circle cx="50" cy="24" r="3" fill="#94a3b8"/>
+      <path d="M29 36q3 3 6 0M45 36q3 3 6 0" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      <path d="M35 45q5 3 10 0" fill="none" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round"/>
+      <rect x="27" y="61" width="26" height="12" rx="6" fill="#64748b" stroke="#0f172a" stroke-width="3"/>`,
+    BALLOMI: `
+      <path d="M32 14l8 5 8-5-2 8H34z" fill="#fb7185" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="40" cy="39" r="23" fill="#f472b6" stroke="#0f172a" stroke-width="3.5"/>
+      <circle cx="28" cy="41" r="4" fill="#fda4af" opacity="0.9"/><circle cx="52" cy="41" r="4" fill="#fda4af" opacity="0.9"/>
+      <circle cx="32" cy="36" r="3.4" fill="#0f172a"/><circle cx="48" cy="36" r="3.4" fill="#0f172a"/>
+      <path d="M35 44q5 5 10 0" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      <rect x="28" y="61" width="24" height="12" rx="6" fill="#fb7185" stroke="#0f172a" stroke-width="3"/>`,
+    BAOBAO: `
+      <circle cx="22" cy="20" r="8" fill="#c084fc" stroke="#0f172a" stroke-width="3"/>
+      <circle cx="58" cy="20" r="8" fill="#c084fc" stroke="#0f172a" stroke-width="3"/>
+      <circle cx="40" cy="38" r="23" fill="#a78bfa" stroke="#0f172a" stroke-width="3.5"/>
+      <polygon points="40,12 43,19 50,20 44,24 46,31 40,27 34,31 36,24 30,20 37,19" fill="#fde047" stroke="#0f172a" stroke-width="1.8" transform="scale(0.6) translate(27,0)"/>
+      <circle cx="32" cy="37" r="3.6" fill="#0f172a"/><circle cx="48" cy="37" r="3.6" fill="#0f172a"/>
+      <path d="M34 45q6 5 12 0" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      <rect x="26" y="61" width="28" height="12" rx="6" fill="#c084fc" stroke="#0f172a" stroke-width="3"/>`,
+    NOTEBO: `
+      <path d="M40 16V6l12 3" fill="none" stroke="#facc15" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="14" y="30" width="8" height="16" rx="4" fill="#1d4ed8" stroke="#0f172a" stroke-width="2.5"/>
+      <rect x="58" y="30" width="8" height="16" rx="4" fill="#1d4ed8" stroke="#0f172a" stroke-width="2.5"/>
+      <circle cx="40" cy="38" r="22" fill="#60a5fa" stroke="#0f172a" stroke-width="3.5"/>
+      <circle cx="32" cy="37" r="3.4" fill="#0f172a"/><circle cx="48" cy="37" r="3.4" fill="#0f172a"/>
+      <path d="M35 45q5 4 10 0" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      <rect x="27" y="60" width="26" height="13" rx="6" fill="#3b82f6" stroke="#0f172a" stroke-width="3"/>`,
+    HATEE: `
+      <polygon points="22,22 18,6 32,16" fill="#7f1d1d" stroke="#0f172a" stroke-width="2.8"/>
+      <polygon points="58,22 62,6 48,16" fill="#7f1d1d" stroke="#0f172a" stroke-width="2.8"/>
+      <circle cx="40" cy="38" r="23" fill="#ef4444" stroke="#0f172a" stroke-width="3.5"/>
+      <path d="M27 31l9 4M53 31l-9 4" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="32" cy="39" r="3.4" fill="#fde047"/><circle cx="48" cy="39" r="3.4" fill="#fde047"/>
+      <path d="M34 48q6-4 12 0" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      <rect x="26" y="61" width="28" height="12" rx="6" fill="#991b1b" stroke="#0f172a" stroke-width="3"/>`,
+    FISA: `
+      <path d="M18 36l-10-8v16zM62 36l10-8v16z" fill="#0d9488" stroke="#0f172a" stroke-width="2.8"/>
+      <circle cx="40" cy="38" r="22" fill="#2dd4bf" stroke="#0f172a" stroke-width="3.5"/>
+      <path d="M36 16q4-9 8 0" fill="#bae6fd" stroke="#0f172a" stroke-width="2.2"/>
+      <circle cx="32" cy="37" r="3.4" fill="#0f172a"/><circle cx="48" cy="37" r="3.4" fill="#0f172a"/>
+      <path d="M35 45q5 4 10 0" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+      <rect x="27" y="60" width="26" height="13" rx="6" fill="#0d9488" stroke="#0f172a" stroke-width="3"/>`,
+    CRYSTAL: `
+      <polygon points="40,4 50,18 30,18" fill="#f0abfc" stroke="#0f172a" stroke-width="2.5"/>
+      <polygon points="40,14 64,34 52,60 28,60 16,34" fill="#e879f9" stroke="#0f172a" stroke-width="3.5"/>
+      <path d="M40 14v46M16 34h48" stroke="#fae8ff" stroke-width="2" opacity="0.7"/>
+      <circle cx="32" cy="38" r="3.5" fill="#0f172a"/><circle cx="48" cy="38" r="3.5" fill="#0f172a"/>
+      <path d="M35 46q5 4 10 0" fill="none" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round"/>
+      <rect x="28" y="60" width="24" height="12" rx="5" fill="#c026d3" stroke="#0f172a" stroke-width="3"/>`
+  };
+  const body = shapes[key] || shapes.EARTHLY;
+  return `<svg viewBox="0 0 80 80" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+}
+
 function renderAvatarHtml(key, size = 48) {
   const src = `assets/${key.toLowerCase()}.png`;
   const fallback = encodeURIComponent(charSvg(key, size));
   return `<img src="${src}" alt="${key}" style="width:${size}px;height:${size}px;object-fit:contain;" onerror="this.onerror=null;this.src='data:image/svg+xml;charset=utf-8,${fallback}'"/>`;
 }
 
-// ========== 全域同步狀態 ==========
 let myChar = 'EARTHLY';
-let mode = 'lobby'; // lobby | solo | host | join
-let peer = null;
-let hostConns = [];
-let joinConn = null;
-let myPeerId = '';
+let mode = 'lobby';
+let peer = null, hostConns = [], joinConn = null, myPeerId = '';
 let joinInfo = { peerId: '', charKey: '' };
+let celebrated = false;
 
 const G = {
-  laps: 1,
-  seats: [],     // [{ charKey, kind: 'HOST' | 'JOIN' | 'AI', peerId: '' }]
-  schedule: [],  // [{ p1Idx, p2Idx, lap }]
-  matchIdx: 0,
-  standings: {}, // { [charKey]: { w, d, l, pts } }
-  moves: {},     // { [matchIdx]: { p1: skillIdx|null, p2: skillIdx|null } }
-  phase: 'IDLE', // IDLE | PICK | WAIT | RESULT | DONE | PAUSED
-  pausedReason: '',
-  lastResult: null
+  laps: 1, seats: [], schedule: [], matchIdx: 0,
+  standings: {}, moves: {}, phase: 'IDLE', pausedReason: '', lastResult: null
 };
 
-// ========== 初始化大廳 ==========
 function renderCharGrid() {
-  const grid = document.getElementById('charGrid');
-  grid.innerHTML = CHAR_KEYS.map(key => `
+  document.getElementById('charGrid').innerHTML = CHAR_KEYS.map(key => `
     <div class="char-item ${key === myChar ? 'selected' : ''}" onclick="selectChar('${key}')">
       <div class="char-avatar">${renderAvatarHtml(key, 44)}</div>
       <div class="char-name">${key}</div>
-    </div>
-  `).join('');
+    </div>`).join('');
 }
 function selectChar(key) {
-  myChar = key;
-  beep(520, 0.06);
-  renderCharGrid();
-  if (mode === 'join' && joinConn && joinConn.open) {
-    joinConn.send({ type: 'JOIN_HELLO', charKey: myChar, peerId: myPeerId });
-  }
+  myChar = key; beep(520, 0.06); renderCharGrid();
+  if (mode === 'join' && joinConn && joinConn.open) joinConn.send({ type: 'JOIN_HELLO', charKey: myChar, peerId: myPeerId });
 }
 function setStatus(text, cls = '') {
   const bar = document.getElementById('statusBar');
@@ -553,84 +483,59 @@ function showView(name) {
 }
 function goHome() {
   if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
-  hostConns = [];
-  joinConn = null;
-  joinInfo = { peerId: '', charKey: '' };
-  mode = 'lobby';
-  G.phase = 'IDLE';
-  G.pausedReason = '';
+  hostConns = []; joinConn = null; joinInfo = { peerId: '', charKey: '' };
+  mode = 'lobby'; G.phase = 'IDLE'; G.pausedReason = ''; celebrated = false;
   document.getElementById('hostPanel').classList.add('hidden');
   document.getElementById('joinPanel').classList.add('hidden');
-  showView('lobby');
-  setStatus('準備就緒');
+  showView('lobby'); setStatus('準備就緒');
+}
+function playAgain() {
+  celebrated = false;
+  if (mode === 'solo') startSoloLeague();
+  else if (mode === 'host') hostStartLeague();
+  else goHome();
 }
 
-// ========== 建立房間 / 加入房間 ==========
 function genRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let s = '';
-  for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
-  return s;
+  return Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
 }
-
 function createHostRoom() {
   if (peer) { try { peer.destroy(); } catch (_) {} }
-  mode = 'host';
-  joinInfo = { peerId: '', charKey: '' };
-  hostConns = [];
-
+  mode = 'host'; joinInfo = { peerId: '', charKey: '' }; hostConns = [];
   const code = genRoomCode();
-  const fullId = 'PB-' + code;
   document.getElementById('hostPanel').classList.remove('hidden');
   document.getElementById('joinPanel').classList.add('hidden');
   document.getElementById('roomCodeDisplay').textContent = code;
   document.getElementById('lobbyPlayers').textContent = `房主：${myChar}（等緊對手輸入房號…）`;
   setStatus('建立房間中…');
-
-  peer = new Peer(fullId);
-  peer.on('open', id => {
-    myPeerId = id;
-    setStatus(`房間已開：${code}（等緊對手加入）`, 'ok');
-  });
-  peer.on('error', err => {
-    setStatus('開房失敗：' + (err.type || err.message), 'paused');
-  });
+  peer = new Peer('PB-' + code);
+  peer.on('open', id => { myPeerId = id; setStatus(`房間已開：${code}（等緊對手加入）`, 'ok'); });
+  peer.on('error', err => setStatus('開房失敗：' + (err.type || err.message), 'paused'));
   peer.on('connection', conn => {
-    if (hostConns.length >= 1) {
-      conn.on('open', () => { conn.send({ type: 'ROOM_FULL' }); setTimeout(() => conn.close(), 300); });
-      return;
-    }
+    if (hostConns.length >= 1) { conn.on('open', () => { conn.send({ type: 'ROOM_FULL' }); setTimeout(() => conn.close(), 300); }); return; }
     hostConns.push(conn);
     conn.on('data', data => hostHandleMessage(conn, data));
     conn.on('close', () => {
-      hostConns = hostConns.filter(c => c !== conn);
-      joinInfo = { peerId: '', charKey: '' };
+      hostConns = hostConns.filter(c => c !== conn); joinInfo = { peerId: '', charKey: '' };
       if (G.phase !== 'IDLE' && G.phase !== 'DONE') {
-        G.phase = 'PAUSED';
-        G.pausedReason = '對手已斷線，已暫停計分';
-        renderGame();
-        setStatus(G.pausedReason, 'paused');
+        G.phase = 'PAUSED'; G.pausedReason = '對手已斷線，已暫停計分'; renderGame();
       } else {
-        document.getElementById('lobbyPlayers').textContent = `房主：${myChar}（對手已離開，可等重連或單機玩）`;
+        document.getElementById('lobbyPlayers').textContent = `房主：${myChar}（對手已離開）`;
         setStatus('對手已斷線', 'paused');
       }
     });
   });
 }
-
 function joinHostRoom() {
   const code = (document.getElementById('joinCodeInput').value || '').trim().toUpperCase();
-  if (code.length < 4) {
-    setStatus('請先輸入 4 位房間號碼', 'paused');
-    return;
-  }
+  if (code.length < 4) { setStatus('請先輸入 4 位房間號碼', 'paused'); return; }
   if (peer) { try { peer.destroy(); } catch (_) {} }
   mode = 'join';
   document.getElementById('hostPanel').classList.add('hidden');
   document.getElementById('joinPanel').classList.remove('hidden');
   document.getElementById('joinStatus').textContent = `連接緊房間 ${code}…`;
   setStatus(`連接房間 ${code} 中…`, 'waiting');
-
   peer = new Peer();
   peer.on('open', id => {
     myPeerId = id;
@@ -642,137 +547,101 @@ function joinHostRoom() {
     });
     joinConn.on('data', data => clientHandleMessage(data));
     joinConn.on('close', () => {
-      if (G.phase !== 'IDLE' && G.phase !== 'DONE') {
-        G.phase = 'PAUSED';
-        G.pausedReason = '與房主斷線，已暫停計分';
-        renderGame();
-      }
+      if (G.phase !== 'IDLE' && G.phase !== 'DONE') { G.phase = 'PAUSED'; G.pausedReason = '與房主斷線，已暫停計分'; renderGame(); }
       setStatus('與房主斷線，已暫停計分', 'paused');
     });
-    joinConn.on('error', () => setStatus('連線發生錯誤，請重新加入', 'paused'));
   });
   peer.on('error', err => setStatus('加入失敗：' + (err.type || err.message), 'paused'));
 }
 
-// ========== 建立賽程 ==========
 function buildSeats(includeJoin) {
   const chosen = new Set([myChar]);
   const seats = [{ charKey: myChar, kind: 'HOST', peerId: myPeerId || 'HOST' }];
-
   if (includeJoin && joinInfo.peerId) {
     let jChar = joinInfo.charKey;
-    if (!jChar || chosen.has(jChar)) {
-      jChar = CHAR_KEYS.find(k => !chosen.has(k));
-    }
+    if (!jChar || chosen.has(jChar)) jChar = CHAR_KEYS.find(k => !chosen.has(k));
     chosen.add(jChar);
     seats.push({ charKey: jChar, kind: 'JOIN', peerId: joinInfo.peerId });
   }
-
   const pool = CHAR_KEYS.filter(k => !chosen.has(k)).sort(() => Math.random() - 0.5);
-  while (seats.length < 4) {
-    const k = pool.pop();
-    seats.push({ charKey: k, kind: 'AI', peerId: 'AI' });
-  }
+  while (seats.length < 4) seats.push({ charKey: pool.pop(), kind: 'AI', peerId: 'AI' });
   return seats;
 }
-
-// 單機只打自己（0 vs 1, 0 vs 2, 0 vs 3）
 function buildSoloSchedule(laps) {
-  const pairs = [[0, 1], [0, 2], [0, 3]];
   const sched = [];
-  for (let l = 1; l <= laps; l++) {
-    pairs.forEach(([a, b]) => sched.push({ p1Idx: a, p2Idx: b, lap: l }));
-  }
+  for (let l = 1; l <= laps; l++) [[0, 1], [0, 2], [0, 3]].forEach(([a, b]) => sched.push({ p1Idx: a, p2Idx: b, lap: l }));
+  return sched;
+}
+function buildOnlineSchedule(laps) {
+  const sched = [];
+  for (let l = 1; l <= laps; l++) [[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]].forEach(([a, b]) => sched.push({ p1Idx: a, p2Idx: b, lap: l }));
   return sched;
 }
 
-// 連線 4 人全循環
-function buildOnlineSchedule(laps) {
-  const pairs = [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]];
-  const sched = [];
-  for (let l = 1; l <= laps; l++) {
-    pairs.forEach(([a, b]) => sched.push({ p1Idx: a, p2Idx: b, lap: l }));
+function simulateAiMatchesForSolo() {
+  const aiPairs = [[1, 2], [1, 3], [2, 3]];
+  for (let l = 1; l <= G.laps; l++) {
+    aiPairs.forEach(([a, b]) => {
+      const k1 = G.seats[a].charKey, k2 = G.seats[b].charKey;
+      const t1 = CHARS[k1].skills[Math.floor(Math.random() * 2)].type;
+      const t2 = CHARS[k2].skills[Math.floor(Math.random() * 2)].type;
+      if (t1 === t2) { G.standings[k1].d++; G.standings[k1].pts++; G.standings[k2].d++; G.standings[k2].pts++; }
+      else if (TYPE_META[t1].beats === t2) { G.standings[k1].w++; G.standings[k1].pts += 3; G.standings[k2].l++; }
+      else { G.standings[k2].w++; G.standings[k2].pts += 3; G.standings[k1].l++; }
+    });
   }
-  return sched;
 }
 
 function startSoloLeague() {
-  mode = 'solo';
+  mode = 'solo'; celebrated = false;
   G.laps = Number(document.getElementById('selLaps').value || 1);
   G.seats = buildSeats(false);
   G.schedule = buildSoloSchedule(G.laps);
-  G.matchIdx = 0;
-  G.standings = {};
+  G.matchIdx = 0; G.standings = {};
   G.seats.forEach(s => G.standings[s.charKey] = { w: 0, d: 0, l: 0, pts: 0 });
-  G.moves = {};
-  G.lastResult = null;
-  G.pausedReason = '';
+  G.moves = {}; G.lastResult = null; G.pausedReason = '';
   startCurrentMatch();
 }
-
 function hostStartLeague() {
   if (mode !== 'host') return;
+  celebrated = false;
   const hasJoin = hostConns.length > 0 && !!joinInfo.peerId;
   G.laps = Number(document.getElementById('selLaps').value || 1);
   G.seats = buildSeats(hasJoin);
   G.schedule = hasJoin ? buildOnlineSchedule(G.laps) : buildSoloSchedule(G.laps);
-  G.matchIdx = 0;
-  G.standings = {};
+  G.matchIdx = 0; G.standings = {};
   G.seats.forEach(s => G.standings[s.charKey] = { w: 0, d: 0, l: 0, pts: 0 });
-  G.moves = {};
-  G.lastResult = null;
-  G.pausedReason = '';
+  G.moves = {}; G.lastResult = null; G.pausedReason = '';
   startCurrentMatch();
 }
 
-// 房主廣播最新權威快照
 function broadcastState() {
   if (mode !== 'host') return;
   const snapshot = {
-    type: 'STATE_SYNC',
-    laps: G.laps,
-    seats: G.seats,
-    schedule: G.schedule,
-    matchIdx: G.matchIdx,
-    standings: G.standings,
-    moves: G.moves,
-    phase: G.phase,
-    pausedReason: G.pausedReason,
-    lastResult: G.lastResult
+    type: 'STATE_SYNC', laps: G.laps, seats: G.seats, schedule: G.schedule,
+    matchIdx: G.matchIdx, standings: G.standings, moves: G.moves,
+    phase: G.phase, pausedReason: G.pausedReason, lastResult: G.lastResult
   };
   hostConns.forEach(c => { if (c && c.open) c.send(snapshot); });
 }
 
 function startCurrentMatch() {
   if (G.matchIdx >= G.schedule.length) {
-    G.phase = 'DONE';
-    G.lastResult = null;
-    broadcastState();
-    renderGame();
-    setStatus('聯賽完成！最終積分已同步', 'ok');
+    if (mode === 'solo') simulateAiMatchesForSolo();
+    G.phase = 'DONE'; G.lastResult = null;
+    broadcastState(); renderGame();
     return;
   }
-
   const m = G.schedule[G.matchIdx];
-  const s1 = G.seats[m.p1Idx];
-  const s2 = G.seats[m.p2Idx];
+  const s1 = G.seats[m.p1Idx], s2 = G.seats[m.p2Idx];
   G.moves[G.matchIdx] = { p1: null, p2: null };
-  G.lastResult = null;
-  G.phase = 'PICK';
-
+  G.lastResult = null; G.phase = 'PICK';
   if (s1.kind === 'AI') G.moves[G.matchIdx].p1 = Math.floor(Math.random() * 2);
   if (s2.kind === 'AI') G.moves[G.matchIdx].p2 = Math.floor(Math.random() * 2);
-
-  if (G.moves[G.matchIdx].p1 !== null && G.moves[G.matchIdx].p2 !== null) {
-    resolveCurrentMatch();
-    return;
-  }
-
-  broadcastState();
-  renderGame();
+  if (G.moves[G.matchIdx].p1 !== null && G.moves[G.matchIdx].p2 !== null) { resolveCurrentMatch(); return; }
+  broadcastState(); renderGame();
 }
 
-// 房主收到訊息
 function hostHandleMessage(conn, msg) {
   if (!msg || !msg.type) return;
   if (msg.type === 'JOIN_HELLO') {
@@ -782,48 +651,32 @@ function hostHandleMessage(conn, msg) {
   } else if (msg.type === 'CLIENT_MOVE') {
     if (G.phase !== 'PICK' || msg.matchIdx !== G.matchIdx) return;
     const m = G.schedule[G.matchIdx];
-    const s1 = G.seats[m.p1Idx];
-    const s2 = G.seats[m.p2Idx];
-    if (s1.kind === 'JOIN') G.moves[G.matchIdx].p1 = msg.skillIdx;
-    else if (s2.kind === 'JOIN') G.moves[G.matchIdx].p2 = msg.skillIdx;
+    if (G.seats[m.p1Idx].kind === 'JOIN') G.moves[G.matchIdx].p1 = msg.skillIdx;
+    else if (G.seats[m.p2Idx].kind === 'JOIN') G.moves[G.matchIdx].p2 = msg.skillIdx;
     checkAndResolve();
   }
 }
-
-// 客機收到房主權威狀態
 function clientHandleMessage(msg) {
   if (!msg || !msg.type) return;
-  if (msg.type === 'ROOM_FULL') {
-    setStatus('房間已滿（4 人場最多 2 位真人）', 'paused');
-    return;
-  }
+  if (msg.type === 'ROOM_FULL') { setStatus('房間已滿（4 人場最多 2 位真人）', 'paused'); return; }
   if (msg.type === 'STATE_SYNC') {
-    G.laps = msg.laps;
-    G.seats = msg.seats;
-    G.schedule = msg.schedule;
-    G.matchIdx = msg.matchIdx;
-    G.standings = msg.standings;
-    G.moves = msg.moves;
-    G.phase = msg.phase;
-    G.pausedReason = msg.pausedReason;
-    G.lastResult = msg.lastResult;
+    Object.assign(G, {
+      laps: msg.laps, seats: msg.seats, schedule: msg.schedule, matchIdx: msg.matchIdx,
+      standings: msg.standings, moves: msg.moves, phase: msg.phase,
+      pausedReason: msg.pausedReason, lastResult: msg.lastResult
+    });
     renderGame();
   }
 }
 
-// 玩家出招
 function pickSkill(skillIdx) {
   if (G.phase !== 'PICK') return;
   const m = G.schedule[G.matchIdx];
-  const s1 = G.seats[m.p1Idx];
-  const s2 = G.seats[m.p2Idx];
+  const s1 = G.seats[m.p1Idx], s2 = G.seats[m.p2Idx];
   const myKind = mode === 'join' ? 'JOIN' : 'HOST';
-  const amP1 = s1.kind === myKind;
-  const amP2 = s2.kind === myKind;
+  const amP1 = s1.kind === myKind, amP2 = s2.kind === myKind;
   if (!amP1 && !amP2) return;
-
   beep(660, 0.07, 'triangle');
-
   if (mode === 'join') {
     if (joinConn && joinConn.open) {
       if (amP1) G.moves[G.matchIdx].p1 = skillIdx;
@@ -833,46 +686,26 @@ function pickSkill(skillIdx) {
     }
     return;
   }
-
   if (amP1) G.moves[G.matchIdx].p1 = skillIdx;
   if (amP2) G.moves[G.matchIdx].p2 = skillIdx;
   checkAndResolve();
 }
-
 function checkAndResolve() {
   const mv = G.moves[G.matchIdx];
-  if (mv.p1 !== null && mv.p2 !== null) {
-    resolveCurrentMatch();
-  } else {
-    broadcastState();
-    renderGame();
-  }
+  if (mv.p1 !== null && mv.p2 !== null) resolveCurrentMatch();
+  else { broadcastState(); renderGame(); }
 }
-
 function resolveCurrentMatch() {
   const m = G.schedule[G.matchIdx];
-  const s1 = G.seats[m.p1Idx];
-  const s2 = G.seats[m.p2Idx];
+  const s1 = G.seats[m.p1Idx], s2 = G.seats[m.p2Idx];
   const mv = G.moves[G.matchIdx];
   const sk1 = CHARS[s1.charKey].skills[mv.p1];
   const sk2 = CHARS[s2.charKey].skills[mv.p2];
-
   let winner = 'draw';
-  if (sk1.type !== sk2.type) {
-    winner = (TYPE_META[sk1.type].beats === sk2.type) ? 'p1' : 'p2';
-  }
-
-  if (winner === 'p1') {
-    G.standings[s1.charKey].w++; G.standings[s1.charKey].pts += 3;
-    G.standings[s2.charKey].l++;
-  } else if (winner === 'p2') {
-    G.standings[s2.charKey].w++; G.standings[s2.charKey].pts += 3;
-    G.standings[s1.charKey].l++;
-  } else {
-    G.standings[s1.charKey].d++; G.standings[s1.charKey].pts += 1;
-    G.standings[s2.charKey].d++; G.standings[s2.charKey].pts += 1;
-  }
-
+  if (sk1.type !== sk2.type) winner = (TYPE_META[sk1.type].beats === sk2.type) ? 'p1' : 'p2';
+  if (winner === 'p1') { G.standings[s1.charKey].w++; G.standings[s1.charKey].pts += 3; G.standings[s2.charKey].l++; }
+  else if (winner === 'p2') { G.standings[s2.charKey].w++; G.standings[s2.charKey].pts += 3; G.standings[s1.charKey].l++; }
+  else { G.standings[s1.charKey].d++; G.standings[s1.charKey].pts++; G.standings[s2.charKey].d++; G.standings[s2.charKey].pts++; }
   G.lastResult = {
     p1Name: s1.charKey, p2Name: s2.charKey,
     p1Skill: `${TYPE_META[sk1.type].icon} ${sk1.name}`,
@@ -881,34 +714,55 @@ function resolveCurrentMatch() {
   };
   G.phase = 'RESULT';
   beep(winner === 'draw' ? 400 : 880, 0.14, 'square');
-  broadcastState();
-  renderGame();
+  broadcastState(); renderGame();
 }
-
 function hostNextMatch() {
   if (mode === 'join') return;
-  G.matchIdx++;
-  startCurrentMatch();
+  G.matchIdx++; startCurrentMatch();
 }
-
-// ========== 渲染畫面 ==========
-function roleLabel(kind) {
-  if (kind === 'HOST') return '房主';
-  if (kind === 'JOIN') return '客機';
-  return '電腦 AI';
-}
+function roleLabel(kind) { return kind === 'HOST' ? '房主' : (kind === 'JOIN' ? '客機' : '電腦 AI'); }
 
 function renderGame() {
   showView('arena');
-
   const total = G.schedule.length || 1;
+  const myKind = mode === 'join' ? 'JOIN' : 'HOST';
+  const myCharInRoom = (G.seats.find(s => s.kind === myKind) || {}).charKey;
+
+  const rows = Object.entries(G.standings).sort((a, b) => b[1].pts !== a[1].pts ? b[1].pts - a[1].pts : b[1].w - a[1].w);
+  document.getElementById('standingsBody').innerHTML = rows.map(([k, v], i) => `
+    <tr class="${k === myCharInRoom ? 'me-row' : ''}">
+      <td>${i === 0 && G.phase === 'DONE' ? '🥇' : i + 1}</td>
+      <td>${k}</td><td>${v.w}</td><td>${v.d}</td><td>${v.l}</td><td><strong>${v.pts}</strong></td>
+    </tr>`).join('');
+
+  const champCard = document.getElementById('champCard');
+  const matchCard = document.getElementById('matchCard');
+  if (G.phase === 'DONE') {
+    champCard.classList.remove('hidden');
+    matchCard.classList.add('hidden');
+    const [champKey, champStat] = rows[0];
+    const isMeChamp = champKey === myCharInRoom;
+    document.getElementById('champAvatar').innerHTML = renderAvatarHtml(champKey, 96);
+    document.getElementById('champTitle').textContent = isMeChamp ? `🎉 你奪冠啦！${champKey}` : `🏆 總冠軍：${champKey}`;
+    document.getElementById('champSub').textContent = `戰績 ${champStat.w} 勝 ${champStat.d} 和 ${champStat.l} 負　｜　總分 ${champStat.pts} 分`;
+    setStatus(isMeChamp ? '恭喜奪冠！' : '聯賽完結', 'ok');
+    if (!celebrated) {
+      celebrated = true;
+      launchConfetti();
+      playFanfare();
+    }
+    return;
+  }
+
+  champCard.classList.add('hidden');
+  matchCard.classList.remove('hidden');
+
   const shownIdx = Math.min(G.matchIdx + 1, total);
   const m = G.schedule[Math.min(G.matchIdx, total - 1)];
-  const s1 = G.seats[m.p1Idx];
-  const s2 = G.seats[m.p2Idx];
+  const s1 = G.seats[m.p1Idx], s2 = G.seats[m.p2Idx];
   const mv = G.moves[G.matchIdx] || { p1: null, p2: null };
 
-  document.getElementById('matchCounter').textContent = G.phase === 'DONE' ? '聯賽完結' : `第 ${shownIdx} / ${total} 場`;
+  document.getElementById('matchCounter').textContent = `第 ${shownIdx} / ${total} 場`;
   document.getElementById('lapBadge').textContent = `第 ${m.lap} 循環`;
   document.getElementById('progressFill').style.width = `${Math.round((Math.min(G.matchIdx, total) / total) * 100)}%`;
 
@@ -919,11 +773,8 @@ function renderGame() {
   document.getElementById('p1RoleBadge').textContent = roleLabel(s1.kind);
   document.getElementById('p2RoleBadge').textContent = roleLabel(s2.kind);
 
-  const myKind = mode === 'join' ? 'JOIN' : 'HOST';
-  const amP1 = s1.kind === myKind;
-  const amP2 = s2.kind === myKind;
+  const amP1 = s1.kind === myKind, amP2 = s2.kind === myKind;
   const amIn = amP1 || amP2;
-
   const meSeat = amP2 ? s2 : s1;
   const oppSeat = amP2 ? s1 : s2;
   const myPicked = amP1 ? (mv.p1 !== null) : (amP2 ? (mv.p2 !== null) : false);
@@ -933,72 +784,37 @@ function renderGame() {
     .map(sk => `<div class="skill-pill">${TYPE_META[sk.type].icon} ${sk.name}</div>`).join('');
 
   const promptEl = document.getElementById('pickPrompt');
-  const mySkillsEl = document.getElementById('mySkillsRow');
   const canPick = (G.phase === 'PICK') && amIn && !myPicked;
 
-  if (G.phase === 'PAUSED') {
-    promptEl.textContent = G.pausedReason || '已暫停計分';
-    setStatus(G.pausedReason || '已暫停計分', 'paused');
-  } else if (G.phase === 'DONE') {
-    promptEl.textContent = '🎉 全部場次完成！';
-    setStatus('聯賽完成，最終積分已同步', 'ok');
-  } else if (G.phase === 'RESULT') {
-    promptEl.textContent = '本場已結算';
-    setStatus('已同步本場戰果與積分', 'ok');
-  } else if (!amIn) {
-    promptEl.textContent = '觀戰中：等緊參賽雙方出招…';
-    setStatus('觀戰中：等緊參賽雙方出招…', 'waiting');
-  } else if (myPicked) {
-    promptEl.textContent = '等緊對手出招…';
-    setStatus('等緊對手出招…', 'waiting');
-  } else {
-    promptEl.textContent = '請揀你要出邊一招！';
-    setStatus(`第 ${shownIdx} 場：請出招`, 'ok');
-  }
+  if (G.phase === 'PAUSED') { promptEl.textContent = G.pausedReason || '已暫停計分'; setStatus(G.pausedReason || '已暫停計分', 'paused'); }
+  else if (G.phase === 'RESULT') { promptEl.textContent = '本場已結算'; setStatus('已同步本場戰果與積分', 'ok'); }
+  else if (!amIn) { promptEl.textContent = '觀戰中：等緊參賽雙方出招…'; setStatus('觀戰中：等緊參賽雙方出招…', 'waiting'); }
+  else if (myPicked) { promptEl.textContent = '等緊對手出招…'; setStatus('等緊對手出招…', 'waiting'); }
+  else { promptEl.textContent = '請揀你要出邊一招！'; setStatus(`第 ${shownIdx} 場：請出招`, 'ok'); }
 
-  mySkillsEl.innerHTML = CHARS[meSeat.charKey].skills.map((sk, idx) => `
-    <button class="skill-btn" ${canPick ? '' : 'disabled'} onclick="pickSkill(${idx})">
-      ${TYPE_META[sk.type].icon} ${sk.name}
-    </button>
-  `).join('');
+  document.getElementById('mySkillsRow').innerHTML = CHARS[meSeat.charKey].skills.map((sk, idx) => `
+    <button class="skill-btn" ${canPick ? '' : 'disabled'} onclick="pickSkill(${idx})">${TYPE_META[sk.type].icon} ${sk.name}</button>`).join('');
 
   const rBox = document.getElementById('resultBox');
   if (G.phase === 'RESULT' && G.lastResult) {
-    rBox.classList.remove('hidden');
+    rBox.classList.remove('hidden', 'win', 'lose');
     const r = G.lastResult;
-    let title = '平手！各得 1 分';
-    if (r.winner === 'p1') title = `🏆 ${r.p1Name} 勝出！`;
-    else if (r.winner === 'p2') title = `🏆 ${r.p2Name} 勝出！`;
+    const iWon = (r.winner === 'p1' && amP1) || (r.winner === 'p2' && amP2);
+    const iLost = (r.winner === 'p1' && amP2) || (r.winner === 'p2' && amP1);
+    if (iWon) rBox.classList.add('win');
+    else if (iLost) rBox.classList.add('lose');
+    let title = '🤝 平手！各得 1 分';
+    if (iWon) title = `🎉 你贏咗！${r.winner === 'p1' ? r.p1Name : r.p2Name} +3 分`;
+    else if (iLost) title = `💥 你輸咗！${r.winner === 'p1' ? r.p1Name : r.p2Name} 勝出`;
+    else if (r.winner !== 'draw') title = `🏆 ${r.winner === 'p1' ? r.p1Name : r.p2Name} 勝出！`;
     document.getElementById('resultTitle').textContent = title;
     document.getElementById('resultSub').textContent = `${r.p1Name} [${r.p1Skill}]  vs  ${r.p2Name} [${r.p2Skill}]`;
-
     const nextBtn = document.getElementById('btnNextMatch');
-    if (mode === 'join') {
-      nextBtn.disabled = true;
-      nextBtn.textContent = '等房主按下一場…';
-    } else {
-      nextBtn.disabled = false;
-      nextBtn.textContent = (G.matchIdx + 1 >= total) ? '查看最終排名' : '下一場';
-    }
+    if (mode === 'join') { nextBtn.disabled = true; nextBtn.textContent = '等房主按下一場…'; }
+    else { nextBtn.disabled = false; nextBtn.textContent = (G.matchIdx + 1 >= total) ? '🏆 查看總冠軍頒獎台' : '下一場'; }
   } else {
     rBox.classList.add('hidden');
   }
-
-  const rows = Object.entries(G.standings).sort((a, b) => {
-    if (b[1].pts !== a[1].pts) return b[1].pts - a[1].pts;
-    return b[1].w - a[1].w;
-  });
-  const myCharInRoom = (G.seats.find(s => s.kind === myKind) || {}).charKey;
-  document.getElementById('standingsBody').innerHTML = rows.map(([k, v], i) => `
-    <tr class="${k === myCharInRoom ? 'me-row' : ''}">
-      <td>${i + 1}</td>
-      <td>${k}</td>
-      <td>${v.w}</td>
-      <td>${v.d}</td>
-      <td>${v.l}</td>
-      <td><strong>${v.pts}</strong></td>
-    </tr>
-  `).join('');
 }
 
 renderCharGrid();

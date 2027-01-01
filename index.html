@@ -364,6 +364,40 @@ initParty();
   </script>
 </body>
 </html>
+  <script>
+    // 暴露核心連線變數畀 net-sync.js 讀取（唔識就留空唔會報錯）
+    try {
+      if (typeof peer !== 'undefined') window.peer = peer;
+      if (typeof hostConns !== 'undefined') window.hostConns = hostConns;
+      if (typeof conn !== 'undefined') window.conn = conn;
+      if (typeof schedule !== 'undefined') window.schedule = schedule;
+      if (typeof CHARS !== 'undefined') window.CHARS = CHARS;
+      if (typeof renderTable !== 'undefined') window.renderTable = renderTable;
+    } catch (_) {}
+  </script>
+  <script src="./net-sync.js"></script>
+  <script>
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn || !window.PB_SYNC) return;
+      const hasPeer = (Array.isArray(window.hostConns) && window.hostConns.some(c => c && c.open)) ||
+                      (window.conn && window.conn.open);
+      if (!hasPeer) return; // 未連到線就唔攔截，避免卡死
+
+      const t = (btn.textContent || '').trim();
+      const skillBtns = Array.from(document.querySelectorAll('button')).filter(b =>
+        /✊|🖐️|✌️|ATK|DEF|SPE|重擊|護盾|閃電|拳/.test((b.textContent || '').trim())
+      );
+      const sIdx = skillBtns.indexOf(btn);
+      if (sIdx >= 0) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.PB_SYNC.submitSkill(sIdx);
+      }
+    }, true);
+  </script>
+</body>
+</html>
 
 </body>
 </html>

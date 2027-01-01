@@ -339,7 +339,32 @@ function showClashResult(myIdx,oppIdx,res){
 function renderTable(id){ const rows=Object.entries(standings).sort((a,b)=>b[1].pts-a[1].pts||b[1].w-a[1].w); document.getElementById(id).innerHTML=rows.map(([k,s],i)=>`<tr><td>${i+1}</td><td><strong>${k}</strong></td><td>${s.w}</td><td>${s.d}</td><td>${s.l}</td><td><strong>${s.pts}</strong></td></tr>`).join(''); }
 function nextMatch(){ matchIdx++; if(matchIdx>=schedule.length){ const rows=Object.entries(standings).sort((a,b)=>b[1].pts-a[1].pts||b[1].w-a[1].w); const rank=rows.findIndex(([k])=>k===myChar)+1||1; document.getElementById('finalTitle').textContent=`第 ${rank} 名！`; document.getElementById('finalSub').textContent=`${myChar||'玩家'} 總分：${(standings[myChar]||{pts:0}).pts} 分`; renderTable('finalBody'); showScreen('screenFinal'); } else loadMatch(); }
 initParty();
-</script>
+ </script>
+  <script src="./net-sync.js"></script>
+  <script>
+  (() => {
+    const bindAll = () => {
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn || !window.PB_NET) return;
+        const t = (btn.textContent || '').trim();
+        if (/ATK|✊|攻擊/i.test(t)) { e.preventDefault(); e.stopImmediatePropagation(); window.PB_NET.pickSkill(0); }
+        else if (/DEF|🖐️|防禦/i.test(t)) { e.preventDefault(); e.stopImmediatePropagation(); window.PB_NET.pickSkill(1); }
+        else if (/SPE|✌️|速度/i.test(t)) { e.preventDefault(); e.stopImmediatePropagation(); window.PB_NET.pickSkill(2); }
+        else if (/開始|開局|聯賽|對戰|start/i.test(t) && !/重設|reset|斷線|離開/i.test(t)) {
+          const roster = window.roster || window.CHAR_KEYS || ['EARTHLY','JUPIT','SATURNA','URAN','SUNLY','MOONLY','BALLOMI','BAOBAO','NOTEBO','HATEE','FISA','CRYSTAL'];
+          const laps = Math.max(1, Number(window.laps || 1));
+          setTimeout(() => window.PB_NET.hostStart(roster, laps), 50);
+        }
+      }, true);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindAll);
+    else bindAll();
+  })();
+  </script>
 </body>
 </html>
-<script src="./net-sync.js"></script>
+
+</body>
+</html>
+

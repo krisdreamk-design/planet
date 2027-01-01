@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>恆星大亂鬥 Planet Brawl</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --bg-deep: #070d1d;
+    --bg-aurora1: #102a5c;
+    --bg-aurora2: #1b4f72;
+    --ice: rgba(165, 243, 252, 0.14);
+    --ice-border: rgba(165, 243, 252, 0.4);
+    --gold: #fbbf24;
+    --win: #34d399;
+    --lose: #f43f5e;
+    --text: #f1f5f9;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang HK", "Microsoft JhengHei", sans-serif;
+    background: radial-gradient(circle at 20% 10%, var(--bg-aurora2), transparent 45%),
+                radial-gradient(circle at 80% 20%, #312e81, transparent 40%),
+                linear-gradient(180deg, var(--bg-aurora1) 0%, var(--bg-deep) 75%);
+    color: var(--text);
+    overflow-x: hidden;
+    touch-action: manipulation;
+  }
+  .app { max-width: 540px; margin: 0 auto; padding: 12px 12px 36px; }
+  .top-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--ice); border: 1px solid var(--ice-border);
+    border-radius: 18px; padding: 10px 14px; margin-bottom: 12px;
+  }
+  .brand { font-weight: 900; font-size: 1.05rem; color: #bae6fd; }
+  .icon-btn {
+    border: 1px solid var(--ice-border); background: rgba(15, 23, 42, 0.7);
+    color: #fff; border-radius: 999px; padding: 7px 12px; font-weight: 800;
+    font-size: 0.82rem; cursor: pointer;
+  }
+  .panel {
+    background: var(--ice); border: 1px solid var(--ice-border);
+    border-radius: 20px; padding: 14px; margin-bottom: 12px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+  }
+  .title-sm { text-align: center; font-weight: 900; font-size: 1rem; color: #e0f2fe; margin-bottom: 8px; }
+  .rule-strip {
+    text-align: center; font-size: 0.92rem; font-weight: 800;
+    background: rgba(15,23,42,0.65); border-radius: 999px; padding: 7px 10px;
+    margin-bottom: 12px; border: 1px solid rgba(186,230,253,0.25);
+  }
+  .mode-btn {
+    width: 100%; padding: 15px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.25);
+    color: #fff; font-size: 1.02rem; font-weight: 900; cursor: pointer;
+    margin-bottom: 10px; box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+  }
+  .mode-btn:active { transform: scale(0.98); }
+  .btn-solo { background: linear-gradient(90deg, #0ea5e9, #2563eb); }
+  .btn-host { background: linear-gradient(90deg, #a855f7, #ec4899); }
+  .btn-join { background: linear-gradient(90deg, #10b981, #059669); }
+  .opt-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+  .opt-row.two { grid-template-columns: 1fr 1fr; }
+  .opt-btn {
+    padding: 9px 6px; border-radius: 12px; border: 1px solid var(--ice-border);
+    background: rgba(15,23,42,0.

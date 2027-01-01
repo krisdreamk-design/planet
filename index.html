@@ -1,404 +1,1008 @@
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>恆星大亂鬥 Planet Brawl</title>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<style>
-  :root {
-    --bg-deep: #070d1d; --bg-aurora1: #102a5c; --bg-aurora2: #1b4f72;
-    --ice: rgba(165, 243, 252, 0.14); --ice-border: rgba(165, 243, 252, 0.4);
-    --gold: #fbbf24; --win: #34d399; --lose: #f43f5e; --text: #f1f5f9;
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0; padding: 0; min-height: 100vh;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang HK", "Microsoft JhengHei", sans-serif;
-    background: radial-gradient(circle at 20% 10%, var(--bg-aurora2), transparent 45%),
-                radial-gradient(circle at 80% 20%, #312e81, transparent 40%),
-                linear-gradient(180deg, var(--bg-aurora1) 0%, var(--bg-deep) 75%);
-    color: var(--text); overflow-x: hidden; touch-action: manipulation;
-  }
-  .app { max-width: 540px; margin: 0 auto; padding: 12px 12px 36px; }
-  .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--ice); border: 1px solid var(--ice-border); border-radius: 18px; padding: 10px 14px; margin-bottom: 12px; }
-  .brand { font-weight: 900; font-size: 1.05rem; color: #bae6fd; }
-  .icon-btn { border: 1px solid var(--ice-border); background: rgba(15, 23, 42, 0.7); color: #fff; border-radius: 999px; padding: 7px 12px; font-weight: 800; font-size: 0.82rem; cursor: pointer; }
-  .panel { background: var(--ice); border: 1px solid var(--ice-border); border-radius: 20px; padding: 14px; margin-bottom: 12px; box-shadow: 0 10px 28px rgba(0,0,0,0.35); }
-  .title-sm { text-align: center; font-weight: 900; font-size: 1rem; color: #e0f2fe; margin-bottom: 8px; }
-  .rule-strip { text-align: center; font-size: 0.92rem; font-weight: 800; background: rgba(15,23,42,0.65); border-radius: 999px; padding: 7px 10px; margin-bottom: 12px; border: 1px solid rgba(186,230,253,0.25); }
-  .mode-btn { width: 100%; padding: 15px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.25); color: #fff; font-size: 1.02rem; font-weight: 900; cursor: pointer; margin-bottom: 10px; }
-  .btn-solo { background: linear-gradient(90deg, #0ea5e9, #2563eb); }
-  .btn-host { background: linear-gradient(90deg, #a855f7, #ec4899); }
-  .btn-join { background: linear-gradient(90deg, #10b981, #059669); }
-  .opt-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
-  .opt-row.two { grid-template-columns: 1fr 1fr; }
-  .opt-btn { padding: 9px 6px; border-radius: 12px; border: 1px solid var(--ice-border); background: rgba(15,23,42,0.65); color: #cbd5e1; font-weight: 800; font-size: 0.82rem; cursor: pointer; }
-  .opt-btn.active { background: #0284c7; color: #fff; border-color: #7dd3fc; }
-  .roster-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
-  .char-card { background: rgba(15,23,42,0.7); border: 2px solid rgba(186,230,253,0.25); border-radius: 14px; padding: 8px 4px; text-align: center; cursor: pointer; }
-  .char-card.selected { border-color: var(--gold); box-shadow: 0 0 14px rgba(251,191,36,0.5); }
-  .char-card svg { width: 72px; height: 72px; display: block; margin: 0 auto 4px; }
-  .char-name { font-size: 0.78rem; font-weight: 900; }
-  .party-stage { position: relative; min-height: 150px; border-radius: 18px; background: radial-gradient(circle at 50% 25%, rgba(56,189,248,0.25), rgba(15,23,42,0.75)); border: 1px solid rgba(186,230,253,0.3); padding: 12px 8px; display: flex; flex-wrap: wrap; justify-content: space-around; align-items: flex-end; gap: 6px; overflow: hidden; }
-  .party-char { width: 72px; cursor: pointer; transition: transform 0.2s; }
-  .party-char:nth-child(odd) { animation: bobA 2.2s ease-in-out infinite; }
-  .party-char:nth-child(even) { animation: bobB 2.5s ease-in-out infinite; }
-  .party-char.jump { transform: translateY(-18px) scale(1.12) !important; }
-  @keyframes bobA { 0%,100%{transform:translateY(0) rotate(-2deg);} 50%{transform:translateY(-8px) rotate(2deg);} }
-  @keyframes bobB { 0%,100%{transform:translateY(-4px) rotate(2deg);} 50%{transform:translateY(3px) rotate(-2deg);} }
-  .progress-wrap { margin-bottom: 10px; }
-  .progress-meta { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 800; color: #bae6fd; margin-bottom: 5px; }
-  .progress-bar { height: 10px; border-radius: 999px; background: rgba(15,23,42,0.8); overflow: hidden; border: 1px solid rgba(186,230,253,0.3); }
-  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #fbbf24); transition: width 0.3s; }
-  .arena { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; text-align: center; padding: 10px 4px; min-height: 150px; }
-  .fighter svg { width: 104px; height: 104px; transition: transform 0.35s ease; }
-  .fighter.dash-l svg { transform: translateX(65px) scale(1.08); }
-  .fighter.dash-r svg { transform: translateX(-65px) scale(1.08); }
-  .fighter.win svg { transform: translateY(-14px) scale(1.12); }
-  .fighter.lose svg { transform: translateX(-12px) rotate(-8deg); opacity: 0.75; }
-  .clash-fx { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) scale(0); font-size: 2.2rem; pointer-events: none; transition: transform 0.2s; }
-  .clash-fx.show { transform: translate(-50%,-50%) scale(1.35); }
-  .shake { animation: shakeAnim 0.35s ease; }
-  @keyframes shakeAnim { 0%,100%{transform:translateX(0);} 25%{transform:translateX(-8px);} 75%{transform:translateX(8px);} }
-  .skill-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .opp-box { background: rgba(244,63,94,0.16); border: 1px solid rgba(244,63,94,0.45); border-radius: 14px; padding: 8px; margin-bottom: 10px; }
-  .opp-chip { background: rgba(15,23,42,0.75); border-radius: 10px; padding: 6px; text-align: center; font-size: 0.82rem; font-weight: 800; }
-  .pick-btn { padding: 14px 8px; border-radius: 16px; border: 2px solid #7dd3fc; background: linear-gradient(160deg, #0369a1, #1e3a8a); color: #fff; font-weight: 900; font-size: 0.96rem; cursor: pointer; }
-  .pick-btn:disabled { opacity: 0.5; }
-  .result-box { margin-top: 10px; padding: 12px; border-radius: 14px; text-align: center; font-size: 1.25rem; font-weight: 900; display: none; }
-  .res-win { display: block; background: rgba(52,211,153,0.25); border: 2px solid var(--win); color: #a7f3d0; }
-  .res-draw { display: block; background: rgba(148,163,184,0.25); border: 2px solid #cbd5e1; color: #f8fafc; }
-  .res-lose { display: block; background: rgba(244,63,94,0.25); border: 2px solid var(--lose); color: #fecdd3; }
-  .primary-btn { width: 100%; padding: 14px; border-radius: 14px; border: none; margin-top: 10px; background: linear-gradient(90deg, #0ea5e9, #6366f1); color: #fff; font-size: 1rem; font-weight: 900; cursor: pointer; }
-  .primary-btn:disabled { opacity: 0.45; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
-  th, td { padding: 7px 4px; text-align: center; border-bottom: 1px solid rgba(186,230,253,0.2); }
-  .room-code { font-size: 2rem; font-weight: 900; letter-spacing: 6px; color: var(--gold); text-align: center; }
-  input.code-input { width: 100%; padding: 12px; border-radius: 12px; border: 2px solid var(--ice-border); background: rgba(15,23,42,0.8); color: #fff; font-size: 1.3rem; text-align: center; letter-spacing: 6px; }
-  .screen { display: none; }
-  .screen.active { display: block; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>恆星大亂鬥 Planet Brawl</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg1: #0b1120;
+      --bg2: #1e1b4b;
+      --card: rgba(30, 41, 59, 0.85);
+      --card-border: rgba(148, 163, 184, 0.25);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --win: #22c55e;
+      --draw: #facc15;
+      --lose: #ef4444;
+      --warn: #d97706;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at top, #1e3a8a 0%, var(--bg1) 55%, #020617 100%);
+      padding-bottom: 40px;
+    }
+    .status-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #0f172a;
+      border-bottom: 1px solid var(--card-border);
+      text-align: center;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+    .status-bar.waiting { background: #1e293b; color: #fde047; }
+    .status-bar.paused { background: var(--warn); color: #fff; }
+    .status-bar.ok { background: #0f766e; color: #fff; }
+
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 12px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+    .title {
+      font-size: 17px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
+      background: #334155;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; pointer-events: none; }
+    .btn-primary { background: linear-gradient(135deg, #2563eb, #0284c7); }
+    .btn-green { background: linear-gradient(135deg, #16a34a, #059669); }
+    .btn-warn { background: linear-gradient(135deg, #d97706, #b45309); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 10px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 12px;
+      backdrop-filter: blur(8px);
+    }
+    .hidden { display: none !important; }
+
+    .label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: block;
+    }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      background: #0f172a;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .char-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .char-item {
+      background: #0f172a;
+      border: 2px solid transparent;
+      border-radius: 14px;
+      padding: 8px 4px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .char-item.selected {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.15);
+    }
+    .char-avatar {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .char-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .char-name {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+
+    .room-code-box {
+      background: #0f172a;
+      border: 1px dashed var(--accent);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      color: var(--accent);
+      margin: 8px 0;
+    }
+
+    .arena-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+    .progress-bg {
+      height: 8px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #facc15);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    .fighters {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      margin: 10px 0 14px;
+    }
+    .fighter {
+      text-align: center;
+      width: 40%;
+    }
+    .fighter-img {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fighter-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-top: 3px;
+      background: #334155;
+      color: #e2e8f0;
+    }
+    .vs {
+      font-size: 22px;
+      font-weight: 900;
+      color: #fbbf24;
+    }
+
+    .opp-preview {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      border-radius: 14px;
+      padding: 10px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    .opp-preview-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #fda4af;
+      margin-bottom: 6px;
+    }
+    .skill-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .skill-pill {
+      background: #1e293b;
+      border-radius: 10px;
+      padding: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+    }
+    .skill-btn {
+      padding: 14px 10px;
+      border-radius: 14px;
+      border: 2px solid rgba(56, 189, 248, 0.4);
+      background: #0f172a;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .skill-btn:active { transform: scale(0.96); }
+    .skill-btn:disabled { opacity: 0.4; pointer-events: none; }
+
+    .result-box {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+      margin-top: 12px;
+    }
+    .result-title {
+      font-size: 18px;
+      font-weight: 900;
+      margin-bottom: 4px;
+    }
+    .result-sub {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 8px 4px;
+      text-align: center;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+    }
+    th { color: var(--muted); font-size: 12px; }
+    td:nth-child(2), th:nth-child(2) { text-align: left; }
+    .me-row { background: rgba(56, 189, 248, 0.14); font-weight: 900; }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-top: 6px;
+    }
+    .rules-tag {
+      font-size: 11px;
+      text-align: center;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.65);
+      border-radius: 10px;
+      padding: 6px;
+      margin-top: 8px;
+    }
+  </style>
 </head>
 <body>
-<div class="app">
-  <div class="top-bar">
-    <div class="brand">❄️ 恆星大亂鬥 Planet Brawl</div>
-    <div style="display:flex; gap:6px;">
-      <button class="icon-btn" onclick="goHome()">首頁</button>
-      <button class="icon-btn" id="soundBtn" onclick="toggleSound()">🔊</button>
-    </div>
-  </div>
+  <div id="statusBar" class="status-bar">準備就緒</div>
 
-  <div id="screenHome" class="screen active">
-    <div class="panel">
-      <div class="title-sm">揀一個模式開始玩！（共 12 位角色）</div>
-      <div class="rule-strip">✊ 贏 ✌️ ・ ✌️ 贏 🖐️ ・ 🖐️ 贏 ✊</div>
-      <button class="mode-btn btn-solo" onclick="openSoloPick()">🤖 1人玩（對電腦）</button>
-      <button class="mode-btn btn-host" onclick="openHostSetup()">🏠 開新房間（2-8人連線）</button>
-      <button class="mode-btn btn-join" onclick="showScreen('screenJoin')">🔑 輸入房間碼加入</button>
-    </div>
-    <div class="panel">
-      <div class="title-sm">✨ 星空派對（撳公仔會跳起！）</div>
-      <div class="party-stage" id="partyStage"></div>
-    </div>
-  </div>
-
-  <div id="screenPick" class="screen">
-    <div class="panel">
-      <div class="title-sm">請揀一個角色，開始進行比賽！</div>
-      <div class="opt-row" id="sizeRow">
-        <button class="opt-btn active" onclick="setLeagueSize(4,this)">4人聯賽</button>
-        <button class="opt-btn" onclick="setLeagueSize(6,this)">6人聯賽</button>
-        <button class="opt-btn" onclick="setLeagueSize(8,this)">8人聯賽</button>
+  <div class="container">
+    <div class="header">
+      <div class="title">🪐 恆星大亂鬥 Planet Brawl</div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sm" id="btnSound" onclick="toggleSound()">🔊</button>
+        <button class="btn btn-sm" onclick="goHome()">首頁</button>
       </div>
-      <div class="opt-row two">
-        <button class="opt-btn active" id="lap1Btn" onclick="setLaps(1)">單循環</button>
-        <button class="opt-btn" id="lap2Btn" onclick="setLaps(2)">雙循環</button>
-      </div>
-      <div id="hostRoomBox" style="display:none; margin-bottom:8px;">
-        <div class="room-code" id="hostCodeText">----</div>
-        <div class="title-sm" id="hostCountText">已連線：1 / 8 人</div>
-      </div>
-      <div class="roster-grid" id="rosterGrid"></div>
-      <button class="primary-btn" id="startBtn" disabled onclick="startGame()">開始比賽！</button>
     </div>
-  </div>
 
-  <div id="screenJoin" class="screen">
-    <div class="panel">
-      <div class="title-sm">輸入 4 位數房間碼</div>
-      <input class="code-input" id="joinCodeInput" maxlength="4" inputmode="numeric" placeholder="1234">
-      <button class="primary-btn" onclick="joinRoom()">加入房間</button>
-      <div class="title-sm" id="joinStatus" style="margin-top:10px; color:#fbbf24;"></div>
+    <!-- 首頁 / 大廳 -->
+    <div id="viewLobby">
+      <div class="card">
+        <span class="label">1. 揀你嘅代表星球（12 選 1）</span>
+        <div id="charGrid" class="char-grid"></div>
+        <div class="rules-tag">相剋：✊ 攻擊 贏 ✌️ 速度　｜　🖐️ 防禦 贏 ✊ 攻擊　｜　✌️ 速度 贏 🖐️ 防禦</div>
+      </div>
+
+      <div class="card">
+        <span class="label">2. 賽制設定</span>
+        <div class="row">
+          <div>
+            <span class="label">循環數</span>
+            <select id="selLaps">
+              <option value="1">單循環（4 人共 6 場）</option>
+              <option value="2">雙循環（4 人共 12 場）</option>
+            </select>
+          </div>
+          <div>
+            <span class="label">對戰人數</span>
+            <select id="selSize" disabled>
+              <option value="4">4 人聯賽</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="label">3. 選擇遊玩模式</span>
+        <div class="row" style="margin-bottom:8px;">
+          <button class="btn btn-primary" onclick="createHostRoom()">開房做房主</button>
+          <button class="btn btn-green" onclick="startSoloLeague()">單機試玩（1+3 AI）</button>
+        </div>
+
+        <div class="row">
+          <input id="joinCodeInput" type="text" placeholder="輸入 4 位房號加入" maxlength="8" style="text-transform:uppercase;" />
+          <button class="btn btn-warn" style="flex:0 0 110px;" onclick="joinHostRoom()">加入房間</button>
+        </div>
+
+        <div id="hostPanel" class="hidden" style="margin-top:12px;">
+          <span class="label">房間號碼（將呢 4 個字畀對手輸入）</span>
+          <div id="roomCodeDisplay" class="room-code-box">----</div>
+          <div id="lobbyPlayers" class="hint" style="margin-bottom:10px;">等緊對手加入…</div>
+          <button class="btn btn-primary" style="width:100%;" id="btnStartOnline" onclick="hostStartLeague()">
+            開始 4 人聯賽（真人 + AI 補位）
+          </button>
+        </div>
+
+        <div id="joinPanel" class="hidden" style="margin-top:12px;">
+          <div id="joinStatus" class="hint">連接中…</div>
+        </div>
+      </div>
     </div>
-  </div>
 
-  <div id="screenBattle" class="screen">
-    <div class="panel" id="battlePanel">
-      <div class="progress-wrap">
-        <div class="progress-meta">
-          <span id="matchCounter">第 1 / 3 場</span>
+    <!-- 對戰區 -->
+    <div id="viewArena" class="hidden">
+      <div class="card">
+        <div class="arena-top">
+          <span id="matchCounter">第 1 / 6 場</span>
           <span id="lapBadge">第 1 循環</span>
         </div>
-        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-      </div>
-      <div class="arena">
-        <div class="fighter" id="myFighter"><div id="mySvg"></div><div class="char-name" id="myName"></div></div>
-        <div style="font-weight:900; color:var(--gold); font-size:1.2rem;">VS</div>
-        <div class="fighter" id="oppFighter"><div id="oppSvg"></div><div class="char-name" id="oppName"></div></div>
-        <div class="clash-fx" id="clashFx">💥</div>
-      </div>
-      <div class="opp-box">
-        <div class="title-sm" style="font-size:0.82rem; color:#fecdd3; margin-bottom:5px;">對手有這 2 招</div>
-        <div class="skill-row" id="oppSkills"></div>
-      </div>
-      <div class="title-sm" style="font-size:0.88rem; margin-bottom:6px;">請揀你要出邊一招！</div>
-      <div class="skill-row" id="mySkills"></div>
-      <div class="result-box" id="resultBox"></div>
-      <button class="primary-btn" id="nextBtn" style="display:none;" onclick="nextMatch()">下一場</button>
-    </div>
-    <div class="panel">
-      <div class="title-sm">🏆 積分榜（贏3 / 和1 / 輸0）</div>
-      <table>
-        <thead><tr><th>#</th><th>角色</th><th>勝</th><th>和</th><th>負</th><th>分</th></tr></thead>
-        <tbody id="tableBody"></tbody>
-      </table>
-    </div>
-  </div>
+        <div class="progress-bg"><div id="progressFill" class="progress-fill"></div></div>
 
-  <div id="screenFinal" class="screen">
-    <div class="panel" style="text-align:center;">
-      <div style="font-size:2.6rem;">🏆</div>
-      <h2 id="finalTitle" style="color:var(--gold); margin:6px 0;"></h2>
-      <div id="finalSub" style="font-weight:800; margin-bottom:10px;"></div>
-      <table>
-        <thead><tr><th>#</th><th>角色</th><th>勝</th><th>和</th><th>負</th><th>分</th></tr></thead>
-        <tbody id="finalBody"></tbody>
-      </table>
-      <button class="primary-btn" onclick="goHome()">再玩一輪</button>
+        <div class="fighters">
+          <div class="fighter">
+            <div id="p1Avatar" class="fighter-img"></div>
+            <div id="p1Name" style="font-weight:900;font-size:14px;">-</div>
+            <div id="p1RoleBadge" class="fighter-badge">-</div>
+          </div>
+          <div class="vs">VS</div>
+          <div class="fighter">
+            <div id="p2Avatar" class="fighter-img"></div>
+            <div id="p2Name" style="font-weight:900;font-size:14px;">-</div>
+            <div id="p2RoleBadge" class="fighter-badge">-</div>
+          </div>
+        </div>
+
+        <div id="oppPreviewBox" class="opp-preview">
+          <div id="oppPreviewTitle" class="opp-preview-title">對手有這 2 招</div>
+          <div id="oppSkillsRow" class="skill-row"></div>
+        </div>
+
+        <div style="text-align:center;font-size:13px;font-weight:800;margin-bottom:8px;" id="pickPrompt">
+          請揀你要出邊一招！
+        </div>
+        <div id="mySkillsRow" class="skill-row"></div>
+
+        <div id="resultBox" class="result-box hidden">
+          <div id="resultTitle" class="result-title">-</div>
+          <div id="resultSub" class="result-sub">-</div>
+          <button id="btnNextMatch" class="btn btn-primary" style="width:100%;" onclick="hostNextMatch()">下一場</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="text-align:center;font-weight:900;margin-bottom:8px;">🏆 積分榜（贏3 / 和1 / 輸0）</div>
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>角色</th>
+              <th>勝</th>
+              <th>和</th>
+              <th>負</th>
+              <th>分</th>
+            </tr>
+          </thead>
+          <tbody id="standingsBody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
-</div>
 
 <script>
+// ========== 角色與規則 ==========
 const TYPE_META = {
-  ATK: { icon: '✊', label: '揼', beats: 'SPE' },
-  DEF: { icon: '🖐️', label: '包', beats: 'ATK' },
-  SPE: { icon: '✌️', label: '剪', beats: 'DEF' }
+  ATK: { icon: '✊', label: '攻擊', beats: 'SPE' },
+  DEF: { icon: '🖐️', label: '防禦', beats: 'ATK' },
+  SPE: { icon: '✌️', label: '速度', beats: 'DEF' }
 };
 
 const CHARS = {
-  EARTHLY: { name:'EARTHLY', skills:[{name:'地核重擊',type:'ATK'},{name:'海洋護盾',type:'DEF'}] },
-  JUPIT:   { name:'JUPIT',   skills:[{name:'大紅斑拳',type:'ATK'},{name:'氣旋閃電',type:'SPE'}] },
-  SATURNA: { name:'SATURNA', skills:[{name:'光環領域',type:'DEF'},{name:'冰晶飛刃',type:'SPE'}] },
-  URAN:    { name:'URAN',    skills:[{name:'紫花飛鏢',type:'SPE'},{name:'冰霧氣場',type:'DEF'}] },
-  SUNLY:   { name:'SUNLY',   skills:[{name:'太陽重拳',type:'ATK'},{name:'光芒閃刃',type:'SPE'}] },
-  MOONLY:  { name:'MOONLY',  skills:[{name:'星光幕帳',type:'DEF'},{name:'流星飛鏢',type:'SPE'}] },
-  BALLOMI: { name:'BALLOMI', skills:[{name:'流星撞擊',type:'ATK'},{name:'心心彈力',type:'DEF'}] },
-  BAOBAO:  { name:'BAOBAO',  skills:[{name:'小紅蜘蛛',type:'SPE'},{name:'紫花香氣',type:'DEF'}] },
-  NOTEBO:  { name:'NOTEBO',  skills:[{name:'書頁包裹',type:'DEF'},{name:'電筒強光',type:'SPE'}] },
-  HATEE:   { name:'HATEE',   skills:[{name:'星星魔杖',type:'ATK'},{name:'大帽遮擋',type:'DEF'}] },
-  FISA:    { name:'FISA',    skills:[{name:'船錨重砸',type:'ATK'},{name:'飛魚甩尾',type:'SPE'}] },
-  CRYSTAL: { name:'CRYSTAL', skills:[{name:'鑽石硬撞',type:'ATK'},{name:'菱角切擊',type:'SPE'}] }
+  EARTHLY: { name: 'EARTHLY', color: '#38bdf8', ring: '#22c55e', skills: [{ name: '地核重擊', type: 'ATK' }, { name: '海洋護盾', type: 'DEF' }] },
+  JUPIT:   { name: 'JUPIT',   color: '#f59e0b', ring: '#ef4444', skills: [{ name: '大紅斑拳', type: 'ATK' }, { name: '氣旋閃電', type: 'SPE' }] },
+  SATURNA: { name: 'SATURNA', color: '#fde047', ring: '#a855f7', skills: [{ name: '星環防壁', type: 'DEF' }, { name: '光環突襲', type: 'SPE' }] },
+  URAN:    { name: 'URAN',    color: '#67e8f9', ring: '#38bdf8', skills: [{ name: '冰晶護盾', type: 'DEF' }, { name: '側旋衝刺', type: 'SPE' }] },
+  SUNLY:   { name: 'SUNLY',   color: '#fb923c', ring: '#facc15', skills: [{ name: '耀斑爆破', type: 'ATK' }, { name: '日冕守護', type: 'DEF' }] },
+  MOONLY:  { name: 'MOONLY',  color: '#cbd5e1', ring: '#64748b', skills: [{ name: '潮汐引力', type: 'DEF' }, { name: '月影瞬步', type: 'SPE' }] },
+  BALLOMI: { name: 'BALLOMI', color: '#f472b6', ring: '#fb7185', skills: [{ name: '氣球重壓', type: 'ATK' }, { name: '彈力護層', type: 'DEF' }] },
+  BAOBAO:  { name: 'BAOBAO',  color: '#a78bfa', ring: '#c084fc', skills: [{ name: '星雲衝撞', type: 'ATK' }, { name: '閃耀跳躍', type: 'SPE' }] },
+  NOTEBO:  { name: 'NOTEBO',  color: '#60a5fa', ring: '#3b82f6', skills: [{ name: '音符速射', type: 'SPE' }, { name: '樂章屏障', type: 'DEF' }] },
+  HATEE:   { name: 'HATEE',   color: '#ef4444', ring: '#991b1b', skills: [{ name: '怒火鐵拳', type: 'ATK' }, { name: '黑霧閃避', type: 'SPE' }] },
+  FISA:    { name: 'FISA',    color: '#2dd4bf', ring: '#0d9488', skills: [{ name: '浪花護罩', type: 'DEF' }, { name: '水箭連發', type: 'SPE' }] },
+  CRYSTAL: { name: 'CRYSTAL', color: '#e879f9', ring: '#d946ef', skills: [{ name: '晶鑽斬擊', type: 'ATK' }, { name: '稜鏡折射', type: 'DEF' }] }
 };
 const CHAR_KEYS = Object.keys(CHARS);
 
-function drawCharSvg(key) {
-  const faces = `<circle cx="42" cy="43" r="3.4" fill="#111"/><circle cx="58" cy="43" r="3.4" fill="#111"/><path d="M45 51 Q50 55 55 51" stroke="#111" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
-  const icons = {
-    EARTHLY: `<circle cx="50" cy="41" r="24" fill="#38bdf8" stroke="#111" stroke-width="3"/><path d="M31 33 Q42 22 53 31 Q57 38 48 45 Q38 47 31 33 Z" fill="#4ade80" stroke="#111" stroke-width="2"/><path d="M58 47 Q68 48 66 57 Q56 59 54 52 Z" fill="#4ade80"/><rect x="33" y="64" width="34" height="22" rx="8" fill="#f1f5f9" stroke="#111" stroke-width="3"/>`,
-    JUPIT:   `<circle cx="50" cy="42" r="24" fill="#f59e0b" stroke="#111" stroke-width="3"/><path d="M27 35 Q50 30 73 35" stroke="#b45309" stroke-width="4" fill="none"/><path d="M28 50 Q50 55 72 50" stroke="#d97706" stroke-width="3.5" fill="none"/><circle cx="61" cy="45" r="7.5" fill="#9a3412" stroke="#111" stroke-width="2"/><rect x="34" y="65" width="32" height="22" rx="7" fill="#facc15" stroke="#111" stroke-width="3"/>`,
-    SATURNA: `<ellipse cx="50" cy="48" rx="43" ry="11" fill="none" stroke="#f8fafc" stroke-width="6.5" transform="rotate(-10 50 48)"/><circle cx="50" cy="41" r="23" fill="#eab308" stroke="#111" stroke-width="3"/><rect x="34" y="63" width="32" height="23" rx="7" fill="#f97316" stroke="#111" stroke-width="3"/>`,
-    URAN:    `<circle cx="50" cy="42" r="23" fill="#22d3ee" stroke="#111" stroke-width="3"/><circle cx="71" cy="21" r="9" fill="#c084fc" stroke="#111" stroke-width="2.5"/><path d="M24 42 Q50 36 76 42" stroke="#a5f3fc" stroke-width="2.5" fill="none"/><rect x="34" y="64" width="32" height="22" rx="7" fill="#ec4899" stroke="#111" stroke-width="3"/>`,
-    SUNLY:   `<polygon points="50,4 56,19 72,11 66,27 86,29 72,40 87,52 69,56 75,72 58,64 50,80 42,64 25,72 31,56 13,52 28,40 14,29 34,27 28,11 44,19" fill="#fb923c" stroke="#111" stroke-width="2.4"/><circle cx="50" cy="41" r="20" fill="#facc15" stroke="#111" stroke-width="3"/><rect x="35" y="61" width="30" height="24" rx="7" fill="#0284c7" stroke="#111" stroke-width="3"/>`,
-    MOONLY:  `<polygon points="19,8 22,15 29,15 23,19 25,26 19,22 13,26 15,19 9,15 16,15" fill="#fde047" stroke="#111" stroke-width="2"/><polygon points="81,8 84,15 91,15 85,19 87,26 81,22 75,26 77,19 71,15 78,15" fill="#fde047" stroke="#111" stroke-width="2"/><circle cx="50" cy="43" r="22" fill="#475569" stroke="#111" stroke-width="3"/><circle cx="42" cy="36" r="4" fill="#334155"/><circle cx="60" cy="50" r="5" fill="#334155"/><rect x="34" y="64" width="32" height="22" rx="7" fill="#84cc16" stroke="#111" stroke-width="3"/>`,
-    BALLOMI: `<circle cx="50" cy="41" r="23" fill="#facc15" stroke="#111" stroke-width="3"/><polygon points="50,18 53,26 62,26 55,31 57,39 50,34 43,39 45,31 38,26 47,26" fill="#ef4444" stroke="#111" stroke-width="1.5"/><rect x="34" y="63" width="32" height="23" rx="7" fill="#f472b6" stroke="#111" stroke-width="3"/>`,
-    BAOBAO:  `<ellipse cx="23" cy="44" rx="9" ry="18" fill="#f8fafc" stroke="#111" stroke-width="3"/><ellipse cx="77" cy="44" rx="9" ry="18" fill="#f8fafc" stroke="#111" stroke-width="3"/><circle cx="50" cy="41" r="22" fill="#f8fafc" stroke="#111" stroke-width="3"/><circle cx="71" cy="21" r="8" fill="#c084fc" stroke="#111" stroke-width="2.5"/><path d="M29 64 Q50 58 71 64 L76 86 L24 86 Z" fill="#a855f7" stroke="#111" stroke-width="3"/><circle cx="72" cy="70" r="7" fill="#ef4444" stroke="#111" stroke-width="2"/>`,
-    NOTEBO:  `<rect x="26" y="17" width="48" height="45" rx="7" fill="#fef9c3" stroke="#581c87" stroke-width="4"/><line x1="34" y1="12" x2="34" y2="23" stroke="#7e22ce" stroke-width="4"/><line x1="50" y1="12" x2="50" y2="23" stroke="#7e22ce" stroke-width="4"/><line x1="66" y1="12" x2="66" y2="23" stroke="#7e22ce" stroke-width="4"/><rect x="34" y="63" width="32" height="23" rx="6" fill="#9333ea" stroke="#111" stroke-width="3"/>`,
-    HATEE:   `<circle cx="50" cy="49" r="20" fill="#fca5a5" stroke="#111" stroke-width="3"/><path d="M14 43 Q50 11 86 43 Z" fill="#ef4444" stroke="#111" stroke-width="3"/><rect x="34" y="66" width="32" height="21" rx="6" fill="#2563eb" stroke="#111" stroke-width="3"/><line x1="20" y1="84" x2="27" y2="44" stroke="#eab308" stroke-width="4"/>`,
-    FISA:    `<ellipse cx="47" cy="42" rx="27" ry="18" fill="#2dd4bf" stroke="#111" stroke-width="3"/><polygon points="72,42 93,27 89,42 93,57" fill="#14b8a6" stroke="#111" stroke-width="3"/><rect x="33" y="61" width="32" height="25" rx="7" fill="#0d9488" stroke="#111" stroke-width="3"/>`,
-    CRYSTAL: `<polygon points="50,8 79,35 50,65 21,35" fill="#38bdf8" stroke="#111" stroke-width="3"/><polygon points="50,15 68,35 50,57 32,35" fill="#bae6fd" opacity="0.65"/><rect x="32" y="63" width="36" height="23" rx="8" fill="#65a30d" stroke="#111" stroke-width="3"/>`
-  };
-  return `<svg viewBox="0 0 100 94">${icons[key] || ''}${faces}</svg>`;
-}
-
+// 音效
 let soundOn = true;
-function beep(f=520, d=0.08) {
+const audioCtx = () => {
+  if (!window._ac) window._ac = new (window.AudioContext || window.webkitAudioContext)();
+  return window._ac;
+};
+function beep(freq = 440, dur = 0.08, type = 'sine') {
   if (!soundOn) return;
   try {
-    const c = new (window.AudioContext || window.webkitAudioContext)();
-    const o = c.createOscillator(); const g = c.createGain();
-    o.frequency.value = f; g.gain.value = 0.08; o.connect(g); g.connect(c.destination);
-    o.start(); o.stop(c.currentTime + d);
-  } catch(e){}
+    const ctx = audioCtx();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.08, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + dur);
+  } catch (_) {}
 }
-function toggleSound(){ soundOn=!soundOn; document.getElementById('soundBtn').textContent=soundOn?'🔊':'🔇'; }
-function initParty(){
-  document.getElementById('partyStage').innerHTML = CHAR_KEYS.slice(0,8).map(k =>
-    `<div class="party-char" onclick="this.classList.add('jump');beep(740,0.08);setTimeout(()=>this.classList.remove('jump'),350)">${drawCharSvg(k)}</div>`
-  ).join('');
+function toggleSound() {
+  soundOn = !soundOn;
+  document.getElementById('btnSound').textContent = soundOn ? '🔊' : '🔇';
 }
 
-let mode='solo', leagueSize=4, laps=1, myChar=null, peer=null, conn=null, hostConns=[], roomCode='', peerPlayers={}, schedule=[], matchIdx=0, standings={}, locked=false, pendingRemote=null;
-function showScreen(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
-function goHome(){ showScreen('screenHome'); }
-function setLeagueSize(n,btn){ leagueSize=n; document.querySelectorAll('#sizeRow .opt-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); }
-function setLaps(n){ laps=n; document.getElementById('lap1Btn').classList.toggle('active',n===1); document.getElementById('lap2Btn').classList.toggle('active',n===2); }
-function renderRoster(){ document.getElementById('rosterGrid').innerHTML = CHAR_KEYS.map(k => `<div class="char-card ${myChar===k?'selected':''}" onclick="pickChar('${k}')">${drawCharSvg(k)}<div class="char-name">${k}</div></div>`).join(''); }
-function pickChar(k){ myChar=k; renderRoster(); document.getElementById('startBtn').disabled=false; beep(600,0.06); if(mode==='join'&&conn&&conn.open)conn.send({type:'pick',char:k}); if(mode==='host'){peerPlayers['HOST']=k;updateHostCount();} }
-function openSoloPick(){ mode='solo'; myChar=null; document.getElementById('hostRoomBox').style.display='none'; document.getElementById('startBtn').disabled=true; renderRoster(); showScreen('screenPick'); }
-function openHostSetup(){
-  mode='host'; myChar=null; peerPlayers={}; hostConns=[]; roomCode=String(Math.floor(1000+Math.random()*9000));
-  document.getElementById('hostRoomBox').style.display='block'; document.getElementById('hostCodeText').textContent=roomCode; updateHostCount(); renderRoster(); showScreen('screenPick');
-  if(peer)peer.destroy(); peer=new Peer('pb-'+roomCode);
-  peer.on('connection',c=>{ if(Object.keys(peerPlayers).length>=8){c.close();return;} hostConns.push(c); c.on('data',d=>{ if(d.type==='pick'){peerPlayers[c.peer]=d.char;updateHostCount();} if(d.type==='move'){pendingRemote=d.skillIdx;} }); });
+// 繪製角色（有 assets/*.png 就顯示真圖，冇就跌返簡單星球 SVG）
+function charSvg(key, size = 48) {
+  const c = CHARS[key] || CHARS.EARTHLY;
+  return `
+  <svg viewBox="0 0 80 80" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="40" cy="36" r="24" fill="${c.color}" stroke="#0f172a" stroke-width="4"/>
+    <path d="M22 30 Q40 20 58 30" fill="none" stroke="${c.ring}" stroke-width="5" stroke-linecap="round" opacity="0.65"/>
+    <circle cx="32" cy="36" r="3.8" fill="#0f172a"/>
+    <circle cx="48" cy="36" r="3.8" fill="#0f172a"/>
+    <path d="M34 45 Q40 50 46 45" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+    <rect x="26" y="60" width="28" height="14" rx="7" fill="${c.ring}" stroke="#0f172a" stroke-width="3.5"/>
+  </svg>`;
 }
-function updateHostCount(){ document.getElementById('hostCountText').textContent=`已連線：${Math.max(1,Object.keys(peerPlayers).length)} / 8 人`; }
-function joinRoom(){
-  const code=document.getElementById('joinCodeInput').value.trim(); if(code.length!==4)return; mode='join'; myChar=null; document.getElementById('joinStatus').textContent='連線中…';
-  if(peer)peer.destroy(); peer=new Peer();
-  peer.on('open',()=>{ conn=peer.connect('pb-'+code); conn.on('open',()=>{ document.getElementById('hostRoomBox').style.display='none'; document.getElementById('startBtn').textContent='已準備（等房主開始）'; document.getElementById('startBtn').disabled=true; renderRoster(); showScreen('screenPick'); }); conn.on('data',d=>{ if(d.type==='start')startLeagueWithRoster(d.roster,d.laps); if(d.type==='roundResult')showClashResult(d.myIdx,d.oppIdx,d.res); }); });
+function renderAvatarHtml(key, size = 48) {
+  const src = `assets/${key.toLowerCase()}.png`;
+  const fallback = encodeURIComponent(charSvg(key, size));
+  return `<img src="${src}" alt="${key}" style="width:${size}px;height:${size}px;object-fit:contain;" onerror="this.onerror=null;this.src='data:image/svg+xml;charset=utf-8,${fallback}'"/>`;
 }
-function startGame(){
-  const pool=[...CHAR_KEYS].filter(k=>k!==myChar).sort(()=>Math.random()-0.5);
-  const roster=[myChar,...pool.slice(0,leagueSize-1)];
-  if(mode==='host')hostConns.forEach(c=>c.send({type:'start',roster,laps}));
-  startLeagueWithRoster(roster,laps);
-}
-function startLeagueWithRoster(roster, totalLaps) {
-  laps = (totalLaps === 2) ? 2 : 1;
-  standings = {};
-  roster.forEach(k => standings[k] = { w: 0, d: 0, l: 0, pts: 0, played: 0 });
-  schedule = [];
 
-  const meKey = CHARS[myChar] ? myChar : roster[0];
-  const opponents = roster.filter(k => k !== meKey);
+// ========== 全域同步狀態 ==========
+let myChar = 'EARTHLY';
+let mode = 'lobby'; // lobby | solo | host | join
+let peer = null;
+let hostConns = []; // 房主連住嘅客機
+let joinConn = null;  // 客機連去房主
+let myPeerId = '';
+let joinInfo = { peerId: '', charKey: '' }; // 目前只支援 1 個客機 + 2 個 AI（4人場）
 
-  for (let lap = 1; lap <= laps; lap++) {
-    opponents.forEach(opp => {
-      schedule.push({ p1: meKey, p2: opp, lap });
+// 由房主統一決定並廣播的權威狀態
+const G = {
+  laps: 1,
+  seats: [],     // [{ charKey, kind: 'HOST' | 'JOIN' | 'AI', peerId: '' }]
+  schedule: [],  // [{ p1Idx, p2Idx, lap }]
+  matchIdx: 0,
+  standings: {}, // { [charKey]: { w, d, l, pts } }
+  moves: {},     // { [matchIdx]: { p1: skillIdx|null, p2: skillIdx|null } }
+  phase: 'IDLE', // IDLE | PICK | WAIT | RESULT | DONE | PAUSED
+  pausedReason: '',
+  lastResult: null
+};
+
+// ========== 初始化大廳 ==========
+function renderCharGrid() {
+  const grid = document.getElementById('charGrid');
+  grid.innerHTML = CHAR_KEYS.map(key => `
+    <div class="char-item ${key === myChar ? 'selected' : ''}" onclick="selectChar('${key}')">
+      <div class="char-avatar">${renderAvatarHtml(key, 44)}</div>
+      <div class="char-name">${key}</div>
+    </div>
+  `).join('');
+}
+function selectChar(key) {
+  myChar = key;
+  beep(520, 0.06);
+  renderCharGrid();
+  if (mode === 'join' && joinConn && joinConn.open) {
+    joinConn.send({ type: 'JOIN_HELLO', charKey: myChar, peerId: myPeerId });
+  }
+}
+function setStatus(text, cls = '') {
+  const bar = document.getElementById('statusBar');
+  bar.textContent = text;
+  bar.className = 'status-bar' + (cls ? ' ' + cls : '');
+}
+function showView(name) {
+  document.getElementById('viewLobby').classList.toggle('hidden', name !== 'lobby');
+  document.getElementById('viewArena').classList.toggle('hidden', name !== 'arena');
+}
+function goHome() {
+  if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
+  hostConns = [];
+  joinConn = null;
+  joinInfo = { peerId: '', charKey: '' };
+  mode = 'lobby';
+  G.phase = 'IDLE';
+  G.pausedReason = '';
+  document.getElementById('hostPanel').classList.add('hidden');
+  document.getElementById('joinPanel').classList.add('hidden');
+  showView('lobby');
+  setStatus('準備就緒');
+}
+
+// ========== 建立房間 / 加入房間 ==========
+function genRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+
+function createHostRoom() {
+  if (peer) { try { peer.destroy(); } catch (_) {} }
+  mode = 'host';
+  joinInfo = { peerId: '', charKey: '' };
+  hostConns = [];
+
+  const code = genRoomCode();
+  const fullId = 'PB-' + code;
+  document.getElementById('hostPanel').classList.remove('hidden');
+  document.getElementById('joinPanel').classList.add('hidden');
+  document.getElementById('roomCodeDisplay').textContent = code;
+  document.getElementById('lobbyPlayers').textContent = `房主：${myChar}（等緊對手輸入房號…）`;
+  setStatus('建立房間中…');
+
+  peer = new Peer(fullId);
+  peer.on('open', id => {
+    myPeerId = id;
+    setStatus(`房間已開：${code}（等緊對手加入）`, 'ok');
+  });
+  peer.on('error', err => {
+    setStatus('開房失敗：' + (err.type || err.message), 'paused');
+  });
+  peer.on('connection', conn => {
+    if (hostConns.length >= 1) {
+      conn.on('open', () => { conn.send({ type: 'ROOM_FULL' }); setTimeout(() => conn.close(), 300); });
+      return;
+    }
+    hostConns.push(conn);
+    conn.on('data', data => hostHandleMessage(conn, data));
+    conn.on('close', () => {
+      hostConns = hostConns.filter(c => c !== conn);
+      joinInfo = { peerId: '', charKey: '' };
+      if (G.phase !== 'IDLE' && G.phase !== 'DONE') {
+        G.phase = 'PAUSED';
+        G.pausedReason = '對手已斷線，已暫停計分';
+        renderGame();
+        setStatus(G.pausedReason, 'paused');
+      } else {
+        document.getElementById('lobbyPlayers').textContent = `房主：${myChar}（對手已離開，可等重連或單機玩）`;
+        setStatus('對手已斷線', 'paused');
+      }
     });
+  });
+}
+
+function joinHostRoom() {
+  const code = (document.getElementById('joinCodeInput').value || '').trim().toUpperCase();
+  if (code.length < 4) {
+    setStatus('請先輸入 4 位房間號碼', 'paused');
+    return;
+  }
+  if (peer) { try { peer.destroy(); } catch (_) {} }
+  mode = 'join';
+  document.getElementById('hostPanel').classList.add('hidden');
+  document.getElementById('joinPanel').classList.remove('hidden');
+  document.getElementById('joinStatus').textContent = `連接緊房間 ${code}…`;
+  setStatus(`連接房間 ${code} 中…`, 'waiting');
+
+  peer = new Peer();
+  peer.on('open', id => {
+    myPeerId = id;
+    joinConn = peer.connect('PB-' + code, { reliable: true });
+    joinConn.on('open', () => {
+      document.getElementById('joinStatus').textContent = `已連入房間 ${code}！等房主開局…`;
+      setStatus(`已連入房間 ${code}，等房主開局`, 'ok');
+      joinConn.send({ type: 'JOIN_HELLO', charKey: myChar, peerId: myPeerId });
+    });
+    joinConn.on('data', data => clientHandleMessage(data));
+    joinConn.on('close', () => {
+      if (G.phase !== 'IDLE' && G.phase !== 'DONE') {
+        G.phase = 'PAUSED';
+        G.pausedReason = '與房主斷線，已暫停計分';
+        renderGame();
+      }
+      setStatus('與房主斷線，已暫停計分', 'paused');
+    });
+    joinConn.on('error', () => setStatus('連線發生錯誤，請重新加入', 'paused'));
+  });
+  peer.on('error', err => setStatus('加入失敗：' + (err.type || err.message), 'paused'));
+}
+
+// ========== 建立賽程（4 人聯賽） ==========
+function buildSeats(includeJoin) {
+  const chosen = new Set([myChar]);
+  const seats = [{ charKey: myChar, kind: mode === 'solo' ? 'HOST' : 'HOST', peerId: myPeerId || 'HOST' }];
+
+  if (includeJoin && joinInfo.peerId) {
+    let jChar = joinInfo.charKey;
+    if (!jChar || chosen.has(jChar)) {
+      jChar = CHAR_KEYS.find(k => !chosen.has(k));
+    }
+    chosen.add(jChar);
+    seats.push({ charKey: jChar, kind: 'JOIN', peerId: joinInfo.peerId });
   }
 
-  matchIdx = 0;
-  pendingRemote = null;
-  showScreen('screenBattle');
-  loadMatch();
+  // 補滿 4 人（AI）
+  const pool = CHAR_KEYS.filter(k => !chosen.has(k)).sort(() => Math.random() - 0.5);
+  while (seats.length < 4) {
+    const k = pool.pop();
+    seats.push({ charKey: k, kind: 'AI', peerId: 'AI' });
+  }
+  return seats;
 }
-function getMatchPair(m){
-  const meKey = CHARS[myChar] ? myChar : m.p1;
-  const oppKey = (m.p1 === meKey) ? m.p2 : m.p1;
-  return { meKey, oppKey };
+
+function buildSchedule(laps) {
+  const pairs = [[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]];
+  const sched = [];
+  for (let l = 1; l <= laps; l++) {
+    pairs.forEach(([a, b]) => sched.push({ p1Idx: a, p2Idx: b, lap: l }));
+  }
+  return sched;
 }
-function loadMatch(){
-  locked=false; const m=schedule[matchIdx]; const {meKey,oppKey}=getMatchPair(m);
-  document.getElementById('matchCounter').textContent=`第 ${matchIdx+1} / ${schedule.length} 場`;
-  document.getElementById('lapBadge').textContent=`第 ${m.lap} 循環`;
-  document.getElementById('progressFill').style.width=`${((matchIdx+1)/schedule.length)*100}%`;
-  document.getElementById('mySvg').innerHTML=drawCharSvg(meKey); document.getElementById('oppSvg').innerHTML=drawCharSvg(oppKey);
-  document.getElementById('myName').textContent=meKey; document.getElementById('oppName').textContent=oppKey;
-  document.getElementById('myFighter').className='fighter'; document.getElementById('oppFighter').className='fighter';
-  document.getElementById('resultBox').className='result-box'; document.getElementById('nextBtn').style.display='none';
-  document.getElementById('oppSkills').innerHTML=CHARS[oppKey].skills.map(s=>`<div class="opp-chip">${TYPE_META[s.type].icon} ${s.name}</div>`).join('');
-  document.getElementById('mySkills').innerHTML=CHARS[meKey].skills.map((s,idx)=>`<button class="pick-btn" onclick="chooseSkill(${idx})">${TYPE_META[s.type].icon} ${s.name}</button>`).join('');
-  renderTable('tableBody');
+
+function startSoloLeague() {
+  mode = 'solo';
+  G.laps = Number(document.getElementById('selLaps').value || 1);
+  G.seats = buildSeats(false);
+  G.schedule = buildSchedule(G.laps);
+  G.matchIdx = 0;
+  G.standings = {};
+  G.seats.forEach(s => G.standings[s.charKey] = { w: 0, d: 0, l: 0, pts: 0 });
+  G.moves = {};
+  G.lastResult = null;
+  G.pausedReason = '';
+  startCurrentMatch();
 }
-function chooseSkill(idx){
-  if(locked)return; locked=true; document.querySelectorAll('.pick-btn').forEach(b=>b.disabled=true);
-  const m=schedule[matchIdx]; const {meKey,oppKey}=getMatchPair(m);
-  const mySkill=CHARS[meKey].skills[idx];
-  const oppIdx=(mode==='host'&&pendingRemote!==null)?pendingRemote:Math.floor(Math.random()*2); pendingRemote=null;
-  const oppSkill=CHARS[oppKey].skills[oppIdx];
-  let res='draw';
-  if(mySkill.type!==oppSkill.type) res = (TYPE_META[mySkill.type].beats===oppSkill.type) ? 'win' : 'lose';
-  if(mode==='host') hostConns.forEach(c=>c.send({type:'roundResult',myIdx:oppIdx,oppIdx:idx,res:res==='win'?'lose':res==='lose'?'win':'draw'}));
-  if(mode==='join'&&conn&&conn.open) conn.send({type:'move',skillIdx:idx});
-  showClashResult(idx,oppIdx,res);
+
+function hostStartLeague() {
+  if (mode !== 'host') return;
+  const hasJoin = hostConns.length > 0 && !!joinInfo.peerId;
+  G.laps = Number(document.getElementById('selLaps').value || 1);
+  G.seats = buildSeats(hasJoin);
+  G.schedule = buildSchedule(G.laps);
+  G.matchIdx = 0;
+  G.standings = {};
+  G.seats.forEach(s => G.standings[s.charKey] = { w: 0, d: 0, l: 0, pts: 0 });
+  G.moves = {};
+  G.lastResult = null;
+  G.pausedReason = '';
+  startCurrentMatch();
 }
-function showClashResult(myIdx,oppIdx,res){
-  const m=schedule[matchIdx]; const {meKey,oppKey}=getMatchPair(m);
-  const fx=document.getElementById('clashFx');
-  fx.textContent=`${TYPE_META[CHARS[meKey].skills[myIdx].type].icon}💥${TYPE_META[CHARS[oppKey].skills[oppIdx].type].icon}`;
-  document.getElementById('myFighter').classList.add('dash-l'); document.getElementById('oppFighter').classList.add('dash-r'); beep(320,0.12);
-  setTimeout(()=>{ fx.classList.add('show'); document.getElementById('battlePanel').classList.add('shake'); beep(860,0.14); },320);
-  setTimeout(()=>{
-    fx.classList.remove('show'); document.getElementById('battlePanel').classList.remove('shake');
-    document.getElementById('myFighter').className='fighter '+(res==='win'?'win':res==='lose'?'lose':'');
-    document.getElementById('oppFighter').className='fighter '+(res==='lose'?'win':res==='win'?'lose':'');
-    const box=document.getElementById('resultBox');
-    standings[meKey].played++; standings[oppKey].played++;
-    if(res==='win'){ standings[meKey].w++; standings[meKey].pts+=3; standings[oppKey].l++; box.className='result-box res-win'; box.textContent='🎉 贏了！+3 分'; }
-    else if(res==='draw'){ standings[meKey].d++; standings[meKey].pts+=1; standings[oppKey].d++; standings[oppKey].pts+=1; box.className='result-box res-draw'; box.textContent='🤝 打和！+1 分'; }
-    else{ standings[oppKey].w++; standings[oppKey].pts+=3; standings[meKey].l++; box.className='result-box res-lose'; box.textContent='😢 輸了！0 分'; }
-    renderTable('tableBody');
-    const nextBtn=document.getElementById('nextBtn'); nextBtn.style.display='block';
-    nextBtn.textContent = matchIdx===schedule.length-1 ? '睇總分同排名' : '下一場';
-  },780);
+
+// 房主廣播最新權威快照
+function broadcastState() {
+  if (mode !== 'host') return;
+  const snapshot = {
+    type: 'STATE_SYNC',
+    laps: G.laps,
+    seats: G.seats,
+    schedule: G.schedule,
+    matchIdx: G.matchIdx,
+    standings: G.standings,
+    moves: G.moves,
+    phase: G.phase,
+    pausedReason: G.pausedReason,
+    lastResult: G.lastResult
+  };
+  hostConns.forEach(c => { if (c && c.open) c.send(snapshot); });
 }
-function renderTable(id){ const rows=Object.entries(standings).sort((a,b)=>b[1].pts-a[1].pts||b[1].w-a[1].w); document.getElementById(id).innerHTML=rows.map(([k,s],i)=>`<tr><td>${i+1}</td><td><strong>${k}</strong></td><td>${s.w}</td><td>${s.d}</td><td>${s.l}</td><td><strong>${s.pts}</strong></td></tr>`).join(''); }
-function nextMatch(){ matchIdx++; if(matchIdx>=schedule.length){ const rows=Object.entries(standings).sort((a,b)=>b[1].pts-a[1].pts||b[1].w-a[1].w); const rank=rows.findIndex(([k])=>k===myChar)+1||1; document.getElementById('finalTitle').textContent=`第 ${rank} 名！`; document.getElementById('finalSub').textContent=`${myChar||'玩家'} 總分：${(standings[myChar]||{pts:0}).pts} 分`; renderTable('finalBody'); showScreen('screenFinal'); } else loadMatch(); }
-initParty();
- </script>
-  <script src="./net-sync.js"></script>
-  <script>
-  (() => {
-    const bindAll = () => {
-      document.addEventListener('click', (e) => {
-        const btn = e.target.closest('button');
-        if (!btn || !window.PB_NET) return;
-        const t = (btn.textContent || '').trim();
-        if (/ATK|✊|攻擊/i.test(t)) { e.preventDefault(); e.stopImmediatePropagation(); window.PB_NET.pickSkill(0); }
-        else if (/DEF|🖐️|防禦/i.test(t)) { e.preventDefault(); e.stopImmediatePropagation(); window.PB_NET.pickSkill(1); }
-        else if (/SPE|✌️|速度/i.test(t)) { e.preventDefault(); e.stopImmediatePropagation(); window.PB_NET.pickSkill(2); }
-        else if (/開始|開局|聯賽|對戰|start/i.test(t) && !/重設|reset|斷線|離開/i.test(t)) {
-          const roster = window.roster || window.CHAR_KEYS || ['EARTHLY','JUPIT','SATURNA','URAN','SUNLY','MOONLY','BALLOMI','BAOBAO','NOTEBO','HATEE','FISA','CRYSTAL'];
-          const laps = Math.max(1, Number(window.laps || 1));
-          setTimeout(() => window.PB_NET.hostStart(roster, laps), 50);
-        }
-      }, true);
-    };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindAll);
-    else bindAll();
-  })();
-  </script>
+
+function startCurrentMatch() {
+  if (G.matchIdx >= G.schedule.length) {
+    G.phase = 'DONE';
+    G.lastResult = null;
+    broadcastState();
+    renderGame();
+    setStatus('聯賽完成！最終積分已同步', 'ok');
+    return;
+  }
+
+  const m = G.schedule[G.matchIdx];
+  const s1 = G.seats[m.p1Idx];
+  const s2 = G.seats[m.p2Idx];
+  G.moves[G.matchIdx] = { p1: null, p2: null };
+  G.lastResult = null;
+  G.phase = 'PICK';
+
+  // AI 由房主即時決定
+  if (s1.kind === 'AI') G.moves[G.matchIdx].p1 = Math.floor(Math.random() * 2);
+  if (s2.kind === 'AI') G.moves[G.matchIdx].p2 = Math.floor(Math.random() * 2);
+
+  // 如果兩邊都係 AI，直接結算
+  if (G.moves[G.matchIdx].p1 !== null && G.moves[G.matchIdx].p2 !== null) {
+    resolveCurrentMatch();
+    return;
+  }
+
+  broadcastState();
+  renderGame();
+}
+
+// 房主收到訊息
+function hostHandleMessage(conn, msg) {
+  if (!msg || !msg.type) return;
+  if (msg.type === 'JOIN_HELLO') {
+    joinInfo = { peerId: msg.peerId || conn.peer, charKey: msg.charKey || 'JUPIT' };
+    document.getElementById('lobbyPlayers').textContent = `房主：${myChar}　｜　已加入：${joinInfo.charKey}（其餘 2 格自動補 AI）`;
+    setStatus(`對手 ${joinInfo.charKey} 已加入，可以開局`, 'ok');
+  } else if (msg.type === 'CLIENT_MOVE') {
+    if (G.phase !== 'PICK' || msg.matchIdx !== G.matchIdx) return;
+    const m = G.schedule[G.matchIdx];
+    const s1 = G.seats[m.p1Idx];
+    const s2 = G.seats[m.p2Idx];
+    if (s1.kind === 'JOIN') G.moves[G.matchIdx].p1 = msg.skillIdx;
+    else if (s2.kind === 'JOIN') G.moves[G.matchIdx].p2 = msg.skillIdx;
+    checkAndResolve();
+  } else if (msg.type === 'CLIENT_NEXT') {
+    // 客機唔主導換場，只由房主處理
+  }
+}
+
+// 客機收到房主權威狀態（直接覆蓋，絕唔自己加分）
+function clientHandleMessage(msg) {
+  if (!msg || !msg.type) return;
+  if (msg.type === 'ROOM_FULL') {
+    setStatus('房間已滿（4 人場最多 2 位真人）', 'paused');
+    return;
+  }
+  if (msg.type === 'STATE_SYNC') {
+    G.laps = msg.laps;
+    G.seats = msg.seats;
+    G.schedule = msg.schedule;
+    G.matchIdx = msg.matchIdx;
+    G.standings = msg.standings;
+    G.moves = msg.moves;
+    G.phase = msg.phase;
+    G.pausedReason = msg.pausedReason;
+    G.lastResult = msg.lastResult;
+    renderGame();
+  }
+}
+
+// 玩家出招
+function pickSkill(skillIdx) {
+  if (G.phase !== 'PICK') return;
+  const m = G.schedule[G.matchIdx];
+  const s1 = G.seats[m.p1Idx];
+  const s2 = G.seats[m.p2Idx];
+  const myKind = mode === 'join' ? 'JOIN' : 'HOST';
+  const amP1 = s1.kind === myKind;
+  const amP2 = s2.kind === myKind;
+  if (!amP1 && !amP2) return;
+
+  beep(660, 0.07, 'triangle');
+
+  if (mode === 'join') {
+    // 客機：只送出招數，本地唔算分
+    if (joinConn && joinConn.open) {
+      if (amP1) G.moves[G.matchIdx].p1 = skillIdx;
+      if (amP2) G.moves[G.matchIdx].p2 = skillIdx;
+      joinConn.send({ type: 'CLIENT_MOVE', matchIdx: G.matchIdx, skillIdx });
+      renderGame();
+    }
+    return;
+  }
+
+  // 房主／單機：記錄自己招數，等齊就結算
+  if (amP1) G.moves[G.matchIdx].p1 = skillIdx;
+  if (amP2) G.moves[G.matchIdx].p2 = skillIdx;
+  checkAndResolve();
+}
+
+function checkAndResolve() {
+  const mv = G.moves[G.matchIdx];
+  if (mv.p1 !== null && mv.p2 !== null) {
+    resolveCurrentMatch();
+  } else {
+    broadcastState();
+    renderGame();
+  }
+}
+
+function resolveCurrentMatch() {
+  const m = G.schedule[G.matchIdx];
+  const s1 = G.seats[m.p1Idx];
+  const s2 = G.seats[m.p2Idx];
+  const mv = G.moves[G.matchIdx];
+  const sk1 = CHARS[s1.charKey].skills[mv.p1];
+  const sk2 = CHARS[s2.charKey].skills[mv.p2];
+
+  let winner = 'draw';
+  if (sk1.type !== sk2.type) {
+    winner = (TYPE_META[sk1.type].beats === sk2.type) ? 'p1' : 'p2';
+  }
+
+  if (winner === 'p1') {
+    G.standings[s1.charKey].w++; G.standings[s1.charKey].pts += 3;
+    G.standings[s2.charKey].l++;
+  } else if (winner === 'p2') {
+    G.standings[s2.charKey].w++; G.standings[s2.charKey].pts += 3;
+    G.standings[s1.charKey].l++;
+  } else {
+    G.standings[s1.charKey].d++; G.standings[s1.charKey].pts += 1;
+    G.standings[s2.charKey].d++; G.standings[s2.charKey].pts += 1;
+  }
+
+  G.lastResult = {
+    p1Name: s1.charKey, p2Name: s2.charKey,
+    p1Skill: `${TYPE_META[sk1.type].icon} ${sk1.name}`,
+    p2Skill: `${TYPE_META[sk2.type].icon} ${sk2.name}`,
+    winner
+  };
+  G.phase = 'RESULT';
+  beep(winner === 'draw' ? 400 : 880, 0.14, 'square');
+  broadcastState();
+  renderGame();
+}
+
+function hostNextMatch() {
+  if (mode === 'join') return; // 客機唔准自己跳場
+  G.matchIdx++;
+  startCurrentMatch();
+}
+
+// ========== 渲染畫面 ==========
+function roleLabel(kind) {
+  if (kind === 'HOST') return '房主';
+  if (kind === 'JOIN') return '客機';
+  return '電腦 AI';
+}
+
+function renderGame() {
+  showView('arena');
+
+  const total = G.schedule.length || 1;
+  const shownIdx = Math.min(G.matchIdx + 1, total);
+  const m = G.schedule[Math.min(G.matchIdx, total - 1)];
+  const s1 = G.seats[m.p1Idx];
+  const s2 = G.seats[m.p2Idx];
+  const mv = G.moves[G.matchIdx] || { p1: null, p2: null };
+
+  document.getElementById('matchCounter').textContent = G.phase === 'DONE' ? '聯賽完結' : `第 ${shownIdx} / ${total} 場`;
+  document.getElementById('lapBadge').textContent = `第 ${m.lap} 循環`;
+  document.getElementById('progressFill').style.width = `${Math.round((Math.min(G.matchIdx, total) / total) * 100)}%`;
+
+  document.getElementById('p1Avatar').innerHTML = renderAvatarHtml(s1.charKey, 76);
+  document.getElementById('p2Avatar').innerHTML = renderAvatarHtml(s2.charKey, 76);
+  document.getElementById('p1Name').textContent = s1.charKey;
+  document.getElementById('p2Name').textContent = s2.charKey;
+  document.getElementById('p1RoleBadge').textContent = roleLabel(s1.kind);
+  document.getElementById('p2RoleBadge').textContent = roleLabel(s2.kind);
+
+  const myKind = mode === 'join' ? 'JOIN' : 'HOST';
+  const amP1 = s1.kind === myKind;
+  const amP2 = s2.kind === myKind;
+  const amIn = amP1 || amP2;
+
+  const meSeat = amP2 ? s2 : s1;
+  const oppSeat = amP2 ? s1 : s2;
+  const myPicked = amP1 ? (mv.p1 !== null) : (amP2 ? (mv.p2 !== null) : false);
+
+  // 對手招數提示
+  document.getElementById('oppPreviewTitle').textContent = amIn ? `對手（${oppSeat.charKey}）有這 2 招` : `雙方對陣：${s1.charKey} vs ${s2.charKey}`;
+  document.getElementById('oppSkillsRow').innerHTML = CHARS[oppSeat.charKey].skills
+    .map(sk => `<div class="skill-pill">${TYPE_META[sk.type].icon} ${sk.name}</div>`).join('');
+
+  // 出招掣
+  const promptEl = document.getElementById('pickPrompt');
+  const mySkillsEl = document.getElementById('mySkillsRow');
+  const canPick = (G.phase === 'PICK') && amIn && !myPicked;
+
+  if (G.phase === 'PAUSED') {
+    promptEl.textContent = G.pausedReason || '已暫停計分';
+    setStatus(G.pausedReason || '已暫停計分', 'paused');
+  } else if (G.phase === 'DONE') {
+    promptEl.textContent = '🎉 全部場次完成！';
+    setStatus('聯賽完成，最終積分已同步', 'ok');
+  } else if (G.phase === 'RESULT') {
+    promptEl.textContent = '本場已結算';
+    setStatus('已同步本場戰果與積分', 'ok');
+  } else if (!amIn) {
+    promptEl.textContent = '觀戰中：等緊參賽雙方出招…';
+    setStatus('觀戰中：等緊參賽雙方出招…', 'waiting');
+  } else if (myPicked) {
+    promptEl.textContent = '等緊對手出招…';
+    setStatus('等緊對手出招…', 'waiting');
+  } else {
+    promptEl.textContent = '請揀你要出邊一招！';
+    setStatus(`第 ${shownIdx} 場：請出招`, 'ok');
+  }
+
+  mySkillsEl.innerHTML = CHARS[meSeat.charKey].skills.map((sk, idx) => `
+    <button class="skill-btn" ${canPick ? '' : 'disabled'} onclick="pickSkill(${idx})">
+      ${TYPE_META[sk.type].icon} ${sk.name}
+    </button>
+  `).join('');
+
+  // 結果框
+  const rBox = document.getElementById('resultBox');
+  if (G.phase === 'RESULT' && G.lastResult) {
+    rBox.classList.remove('hidden');
+    const r = G.lastResult;
+    let title = '平手！各得 1 分';
+    if (r.winner === 'p1') title = `🏆 ${r.p1Name} 勝出！`;
+    else if (r.winner === 'p2') title = `🏆 ${r.p2Name} 勝出！`;
+    document.getElementById('resultTitle').textContent = title;
+    document.getElementById('resultSub').textContent = `${r.p1Name} [${r.p1Skill}]  vs  ${r.p2Name} [${r.p2Skill}]`;
+
+    const nextBtn = document.getElementById('btnNextMatch');
+    if (mode === 'join') {
+      nextBtn.disabled = true;
+      nextBtn.textContent = '等房主按下一場…';
+    } else {
+      nextBtn.disabled = false;
+      nextBtn.textContent = (G.matchIdx + 1 >= total) ? '查看最終排名' : '下一場';
+    }
+  } else {
+    rBox.classList.add('hidden');
+  }
+
+  // 積分榜
+  const rows = Object.entries(G.standings).sort((a, b) => {
+    if (b[1].pts !== a[1].pts) return b[1].pts - a[1].pts;
+    return b[1].w - a[1].w;
+  });
+  const myCharInRoom = (G.seats.find(s => s.kind === myKind) || {}).charKey;
+  document.getElementById('standingsBody').innerHTML = rows.map(([k, v], i) => `
+    <tr class="${k === myCharInRoom ? 'me-row' : ''}">
+      <td>${i + 1}</td>
+      <td>${k}</td>
+      <td>${v.w}</td>
+      <td>${v.d}</td>
+      <td>${v.l}</td>
+      <td><strong>${v.pts}</strong></td>
+    </tr>
+  `).join('');
+}
+
+renderCharGrid();
+</script>
 </body>
 </html>
-  <script>
-    // 暴露核心連線變數畀 net-sync.js 讀取（唔識就留空唔會報錯）
-    try {
-      if (typeof peer !== 'undefined') window.peer = peer;
-      if (typeof hostConns !== 'undefined') window.hostConns = hostConns;
-      if (typeof conn !== 'undefined') window.conn = conn;
-      if (typeof schedule !== 'undefined') window.schedule = schedule;
-      if (typeof CHARS !== 'undefined') window.CHARS = CHARS;
-      if (typeof renderTable !== 'undefined') window.renderTable = renderTable;
-    } catch (_) {}
-  </script>
-  <script src="./net-sync.js"></script>
-  <script>
-    document.addEventListener('click', (e) => {
-      const btn = e.target.closest('button');
-      if (!btn || !window.PB_SYNC) return;
-      const hasPeer = (Array.isArray(window.hostConns) && window.hostConns.some(c => c && c.open)) ||
-                      (window.conn && window.conn.open);
-      if (!hasPeer) return; // 未連到線就唔攔截，避免卡死
-
-      const t = (btn.textContent || '').trim();
-      const skillBtns = Array.from(document.querySelectorAll('button')).filter(b =>
-        /✊|🖐️|✌️|ATK|DEF|SPE|重擊|護盾|閃電|拳/.test((b.textContent || '').trim())
-      );
-      const sIdx = skillBtns.indexOf(btn);
-      if (sIdx >= 0) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        window.PB_SYNC.submitSkill(sIdx);
-      }
-    }, true);
-  </script>
-</body>
-</html>
-
-</body>
-</html>
-

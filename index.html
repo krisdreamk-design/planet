@@ -138,7 +138,7 @@
     <div class="panel" id="battlePanel">
       <div class="progress-wrap">
         <div class="progress-meta">
-          <span id="matchCounter">第 1 / 6 場</span>
+          <span id="matchCounter">第 1 / 3 場</span>
           <span id="lapBadge">第 1 循環</span>
         </div>
         <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
@@ -260,11 +260,31 @@ function joinRoom(){
   if(peer)peer.destroy(); peer=new Peer();
   peer.on('open',()=>{ conn=peer.connect('pb-'+code); conn.on('open',()=>{ document.getElementById('hostRoomBox').style.display='none'; document.getElementById('startBtn').textContent='已準備（等房主開始）'; document.getElementById('startBtn').disabled=true; renderRoster(); showScreen('screenPick'); }); conn.on('data',d=>{ if(d.type==='start')startLeagueWithRoster(d.roster,d.laps); if(d.type==='roundResult')showClashResult(d.myIdx,d.oppIdx,d.res); }); });
 }
-function startGame(){ const pool=[...CHAR_KEYS].filter(k=>k!==myChar).sort(()=>Math.random()-0.5); const roster=[myChar,...pool.slice(0,leagueSize-1)]; if(mode==='host')hostConns.forEach(c=>c.send({type:'start',roster,laps})); startLeagueWithRoster(roster,laps); }
-function startLeagueWithRoster(roster,totalLaps){
-  laps=totalLaps; standings={}; roster.forEach(k=>standings[k]={w:0,d:0,l:0,pts:0}); schedule=[];
-  for(let lap=1;lap<=laps;lap++) for(let i=0;i<roster.length;i++) for(let j=i+1;j<roster.length;j++) schedule.push({p1:roster[i],p2:roster[j],lap});
-  matchIdx=0; showScreen('screenBattle'); loadMatch();
+function startGame(){
+  const pool=[...CHAR_KEYS].filter(k=>k!==myChar).sort(()=>Math.random()-0.5);
+  const roster=[myChar,...pool.slice(0,leagueSize-1)];
+  if(mode==='host')hostConns.forEach(c=>c.send({type:'start',roster,laps}));
+  startLeagueWithRoster(roster,laps);
+}
+function startLeagueWithRoster(roster, totalLaps) {
+  laps = (totalLaps === 2) ? 2 : 1;
+  standings = {};
+  roster.forEach(k => standings[k] = { w: 0, d: 0, l: 0, pts: 0, played: 0 });
+  schedule = [];
+
+  const meKey = CHARS[myChar] ? myChar : roster[0];
+  const opponents = roster.filter(k => k !== meKey);
+
+  for (let lap = 1; lap <= laps; lap++) {
+    opponents.forEach(opp => {
+      schedule.push({ p1: meKey, p2: opp, lap });
+    });
+  }
+
+  matchIdx = 0;
+  pendingRemote = null;
+  showScreen('screenBattle');
+  loadMatch();
 }
 function getMatchPair(m){
   const meKey = CHARS[myChar] ? myChar : m.p1;
@@ -307,6 +327,7 @@ function showClashResult(myIdx,oppIdx,res){
     document.getElementById('myFighter').className='fighter '+(res==='win'?'win':res==='lose'?'lose':'');
     document.getElementById('oppFighter').className='fighter '+(res==='lose'?'win':res==='win'?'lose':'');
     const box=document.getElementById('resultBox');
+    standings[meKey].played++; standings[oppKey].played++;
     if(res==='win'){ standings[meKey].w++; standings[meKey].pts+=3; standings[oppKey].l++; box.className='result-box res-win'; box.textContent='🎉 贏了！+3 分'; }
     else if(res==='draw'){ standings[meKey].d++; standings[meKey].pts+=1; standings[oppKey].d++; standings[oppKey].pts+=1; box.className='result-box res-draw'; box.textContent='🤝 打和！+1 分'; }
     else{ standings[oppKey].w++; standings[oppKey].pts+=3; standings[meKey].l++; box.className='result-box res-lose'; box.textContent='😢 輸了！0 分'; }

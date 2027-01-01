@@ -108,31 +108,89 @@
     .fighter { text-align: center; width: 42%; }
     .fighter-img { width: 92px; height: 92px; margin: 0 auto 6px; display: flex; align-items: center; justify-content: center; }
     .fighter-badge { display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-top: 3px; background: #334155; color: #e2e8f0; }
+    .fighter-icons {
+      margin-top: 6px;
+      font-size: 20px;
+      letter-spacing: 4px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+      padding: 3px 10px;
+      display: inline-block;
+    }
     .vs { font-size: 22px; font-weight: 900; color: #fbbf24; }
 
-    .opp-preview {
-      background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(244, 63, 94, 0.35);
-      border-radius: 14px; padding: 10px; margin-bottom: 12px; text-align: center;
-    }
-    .opp-preview-title { font-size: 12px; font-weight: 800; color: #fda4af; margin-bottom: 6px; }
-    .skill-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .skill-pill { background: #1e293b; border-radius: 10px; padding: 8px; font-size: 12px; font-weight: 800; text-align: center; }
+    .skill-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .skill-btn {
-      padding: 14px 10px; border-radius: 14px; border: 2px solid rgba(56, 189, 248, 0.4);
-      background: #0f172a; color: #fff; font-size: 14px; font-weight: 900; cursor: pointer;
+      padding: 16px 10px; border-radius: 16px; border: 2px solid rgba(56, 189, 248, 0.45);
+      background: #0f172a; color: #fff; font-size: 36px; line-height: 1; font-weight: 900; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.28);
     }
-    .skill-btn:active { transform: scale(0.96); }
+    .skill-btn:active { transform: scale(0.94); }
     .skill-btn:disabled { opacity: 0.4; pointer-events: none; }
 
+    /* 對撞勝負特效 */
     .result-box {
-      background: rgba(15, 23, 42, 0.92); border: 2px solid rgba(56, 189, 248, 0.5);
-      border-radius: 14px; padding: 12px; text-align: center; margin-top: 12px;
+      background: rgba(15, 23, 42, 0.94); border: 2px solid rgba(56, 189, 248, 0.5);
+      border-radius: 16px; padding: 14px 12px; text-align: center; margin-top: 12px;
       animation: popIn 0.25s ease;
     }
     .result-box.win { border-color: #22c55e; background: rgba(20, 83, 45, 0.55); }
     .result-box.lose { border-color: #ef4444; background: rgba(127, 29, 29, 0.45); }
-    .result-title { font-size: 20px; font-weight: 900; margin-bottom: 4px; }
-    .result-sub { font-size: 13px; color: #e2e8f0; margin-bottom: 10px; }
+
+    .clash-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin: 6px 0 10px;
+    }
+    .clash-icon {
+      font-size: 46px;
+      width: 72px;
+      height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 18px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 2px solid rgba(148, 163, 184, 0.3);
+      transition: all 0.25s ease;
+    }
+    .clash-icon.winner {
+      border-color: #facc15;
+      background: rgba(234, 179, 8, 0.22);
+      box-shadow: 0 0 22px rgba(250, 204, 21, 0.55);
+      animation: winPop 0.55s ease;
+    }
+    .clash-icon.loser {
+      opacity: 0.42;
+      filter: grayscale(0.6);
+      transform: scale(0.84);
+      animation: loseShake 0.4s ease;
+    }
+    .clash-icon.draw {
+      border-color: #38bdf8;
+      animation: popIn 0.3s ease;
+    }
+    .clash-op {
+      font-size: 28px;
+      font-weight: 900;
+      color: #facc15;
+    }
+    @keyframes winPop {
+      0% { transform: scale(0.6) translateY(6px); }
+      55% { transform: scale(1.22) translateY(-4px); }
+      100% { transform: scale(1.08) translateY(0); }
+    }
+    @keyframes loseShake {
+      0%, 100% { transform: scale(0.84) translateX(0); }
+      25% { transform: scale(0.84) translateX(-6px); }
+      75% { transform: scale(0.84) translateX(6px); }
+    }
+
+    .result-title { font-size: 19px; font-weight: 900; margin-bottom: 4px; }
+    .result-sub { font-size: 13px; color: #e2e8f0; margin-bottom: 12px; }
 
     .champ-card {
       text-align: center;
@@ -282,24 +340,26 @@
             <div id="p1Avatar" class="fighter-img"></div>
             <div id="p1Name" style="font-weight:900;font-size:14px;">-</div>
             <div id="p1RoleBadge" class="fighter-badge">-</div>
+            <div><span id="p1Icons" class="fighter-icons"></span></div>
           </div>
           <div class="vs">VS</div>
           <div class="fighter">
             <div id="p2Avatar" class="fighter-img"></div>
             <div id="p2Name" style="font-weight:900;font-size:14px;">-</div>
             <div id="p2RoleBadge" class="fighter-badge">-</div>
+            <div><span id="p2Icons" class="fighter-icons"></span></div>
           </div>
-        </div>
-
-        <div id="oppPreviewBox" class="opp-preview">
-          <div id="oppPreviewTitle" class="opp-preview-title">對手有這 2 招</div>
-          <div id="oppSkillsRow" class="skill-row"></div>
         </div>
 
         <div style="text-align:center;font-size:13px;font-weight:800;margin-bottom:8px;" id="pickPrompt">請揀你要出邊一招！</div>
         <div id="mySkillsRow" class="skill-row"></div>
 
         <div id="resultBox" class="result-box hidden">
+          <div class="clash-stage">
+            <div id="clashLeft" class="clash-icon">-</div>
+            <div id="clashOp" class="clash-op">VS</div>
+            <div id="clashRight" class="clash-icon">-</div>
+          </div>
           <div id="resultTitle" class="result-title">-</div>
           <div id="resultSub" class="result-sub">-</div>
           <button id="btnNextMatch" class="btn btn-primary" style="width:100%;" onclick="hostNextMatch()">下一場</button>
@@ -518,7 +578,7 @@ function renderAvatarHtml(key, size = 54) {
 let myChar = 'EARTHLY';
 let mode = 'lobby';
 let peer = null, hostConns = [], joinConn = null, myPeerId = '';
-let joinPlayers = []; // 升級支援最多 3 位客機（1 房主 + 3 客機 = 4 人）
+let joinPlayers = [];
 let celebrated = false;
 
 const G = {
@@ -598,7 +658,6 @@ function createHostRoom() {
   });
   peer.on('error', err => setStatus('開房失敗：' + (err.type || err.message), 'paused'));
   peer.on('connection', conn => {
-    // 升級：最多容納 3 位客機（1 房主 + 3 客機 = 4 人）
     if (hostConns.length >= 3) {
       conn.on('open', () => { conn.send({ type: 'ROOM_FULL' }); setTimeout(() => conn.close(), 300); });
       return;
@@ -824,8 +883,8 @@ function resolveCurrentMatch() {
   else { G.standings[s1.charKey].d++; G.standings[s1.charKey].pts++; G.standings[s2.charKey].d++; G.standings[s2.charKey].pts++; }
   G.lastResult = {
     p1Name: s1.charKey, p2Name: s2.charKey,
-    p1Skill: `${TYPE_META[sk1.type].icon} ${sk1.name}`,
-    p2Skill: `${TYPE_META[sk2.type].icon} ${sk2.name}`,
+    p1Icon: TYPE_META[sk1.type].icon, p1Label: TYPE_META[sk1.type].label,
+    p2Icon: TYPE_META[sk2.type].icon, p2Label: TYPE_META[sk2.type].label,
     winner
   };
   G.phase = 'RESULT';
@@ -913,16 +972,15 @@ function renderGame() {
   document.getElementById('p1RoleBadge').textContent = s1.label || s1.kind;
   document.getElementById('p2RoleBadge').textContent = s2.label || s2.kind;
 
+  // 兩個圖案符號直接擺喺角色頭像下邊
+  document.getElementById('p1Icons').textContent = CHARS[s1.charKey].skills.map(sk => TYPE_META[sk.type].icon).join(' ');
+  document.getElementById('p2Icons').textContent = CHARS[s2.charKey].skills.map(sk => TYPE_META[sk.type].icon).join(' ');
+
   const amP1 = mySeat && (s1.peerId === mySeat.peerId);
   const amP2 = mySeat && (s2.peerId === mySeat.peerId);
   const amIn = amP1 || amP2;
   const meSeat = amP2 ? s2 : s1;
-  const oppSeat = amP2 ? s1 : s2;
   const myPicked = amP1 ? (mv.p1 !== null) : (amP2 ? (mv.p2 !== null) : false);
-
-  document.getElementById('oppPreviewTitle').textContent = amIn ? `對手（${oppSeat.charKey}）有這 2 招` : `雙方對陣：${s1.charKey} vs ${s2.charKey}`;
-  document.getElementById('oppSkillsRow').innerHTML = CHARS[oppSeat.charKey].skills
-    .map(sk => `<div class="skill-pill">${TYPE_META[sk.type].icon} ${sk.name}</div>`).join('');
 
   const promptEl = document.getElementById('pickPrompt');
   const canPick = (G.phase === 'PICK') && amIn && !myPicked;
@@ -933,8 +991,9 @@ function renderGame() {
   else if (myPicked) { promptEl.textContent = '等緊對手出招…'; setStatus('等緊對手出招…', 'waiting'); }
   else { promptEl.textContent = '請揀你要出邊一招！'; setStatus(`第 ${shownIdx} 場：請出招`, 'ok'); }
 
+  // 簡化為特大純符號按鈕（唔 show 中文名）
   document.getElementById('mySkillsRow').innerHTML = CHARS[meSeat.charKey].skills.map((sk, idx) => `
-    <button class="skill-btn" ${canPick ? '' : 'disabled'} onclick="pickSkill(${idx})">${TYPE_META[sk.type].icon} ${sk.name}</button>`).join('');
+    <button class="skill-btn" ${canPick ? '' : 'disabled'} onclick="pickSkill(${idx})">${TYPE_META[sk.type].icon}</button>`).join('');
 
   const rBox = document.getElementById('resultBox');
   if (G.phase === 'RESULT' && G.lastResult) {
@@ -944,12 +1003,42 @@ function renderGame() {
     const iLost = (r.winner === 'p1' && amP2) || (r.winner === 'p2' && amP1);
     if (iWon) rBox.classList.add('win');
     else if (iLost) rBox.classList.add('lose');
+
+    // 對撞特效動畫
+    const cLeft = document.getElementById('clashLeft');
+    const cRight = document.getElementById('clashRight');
+    const cOp = document.getElementById('clashOp');
+    cLeft.textContent = r.p1Icon;
+    cRight.textContent = r.p2Icon;
+    cLeft.className = 'clash-icon';
+    cRight.className = 'clash-icon';
+    void cLeft.offsetWidth; // 觸發重播動畫
+    if (r.winner === 'p1') {
+      cLeft.classList.add('winner');
+      cRight.classList.add('loser');
+      cOp.textContent = '>';
+    } else if (r.winner === 'p2') {
+      cLeft.classList.add('loser');
+      cRight.classList.add('winner');
+      cOp.textContent = '<';
+    } else {
+      cLeft.classList.add('draw');
+      cRight.classList.add('draw');
+      cOp.textContent = '=';
+    }
+
     let title = '🤝 平手！各得 1 分';
-    if (iWon) title = `🎉 你贏咗！${r.winner === 'p1' ? r.p1Name : r.p2Name} +3 分`;
-    else if (iLost) title = `💥 你輸咗！${r.winner === 'p1' ? r.p1Name : r.p2Name} 勝出`;
-    else if (r.winner !== 'draw') title = `🏆 ${r.winner === 'p1' ? r.p1Name : r.p2Name} 勝出！`;
+    let sub = `${r.p1Icon} ${r.p1Label} 撞正 ${r.p2Icon} ${r.p2Label}`;
+    if (r.winner === 'p1') {
+      title = iWon ? `🎉 你贏咗！+3 分` : (iLost ? `💥 你輸咗！${r.p1Name} 勝出` : `🏆 ${r.p1Name} 勝出！`);
+      sub = `${r.p1Icon} ${r.p1Label} 剋制 ${r.p2Icon} ${r.p2Label}！`;
+    } else if (r.winner === 'p2') {
+      title = iWon ? `🎉 你贏咗！+3 分` : (iLost ? `💥 你輸咗！${r.p2Name} 勝出` : `🏆 ${r.p2Name} 勝出！`);
+      sub = `${r.p2Icon} ${r.p2Label} 剋制 ${r.p1Icon} ${r.p1Label}！`;
+    }
     document.getElementById('resultTitle').textContent = title;
-    document.getElementById('resultSub').textContent = `${r.p1Name} [${r.p1Skill}]  vs  ${r.p2Name} [${r.p2Skill}]`;
+    document.getElementById('resultSub').textContent = sub;
+
     const nextBtn = document.getElementById('btnNextMatch');
     if (mode === 'join') { nextBtn.disabled = true; nextBtn.textContent = '等房主按下一場…'; }
     else { nextBtn.disabled = false; nextBtn.textContent = (G.matchIdx + 1 >= total) ? '查看最終排名' : '下一場'; }

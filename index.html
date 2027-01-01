@@ -337,8 +337,8 @@
           <div>
             <span class="label">循環數</span>
             <select id="selLaps">
-              <option value="1">單循環（4 人共 6 場）</option>
-              <option value="2">雙循環（4 人共 12 場）</option>
+              <option value="1">單循環（單機 3 場／連線 6 場）</option>
+              <option value="2">雙循環（單機 6 場／連線 12 場）</option>
             </select>
           </div>
           <div>
@@ -354,7 +354,7 @@
         <span class="label">3. 選擇遊玩模式</span>
         <div class="row" style="margin-bottom:8px;">
           <button class="btn btn-primary" onclick="createHostRoom()">開房做房主</button>
-          <button class="btn btn-green" onclick="startSoloLeague()">單機試玩（1+3 AI）</button>
+          <button class="btn btn-green" onclick="startSoloLeague()">單機試玩（只打自己）</button>
         </div>
 
         <div class="row">
@@ -381,7 +381,7 @@
     <div id="viewArena" class="hidden">
       <div class="card">
         <div class="arena-top">
-          <span id="matchCounter">第 1 / 6 場</span>
+          <span id="matchCounter">第 1 / 3 場</span>
           <span id="lapBadge">第 1 循環</span>
         </div>
         <div class="progress-bg"><div id="progressFill" class="progress-fill"></div></div>
@@ -507,12 +507,11 @@ function renderAvatarHtml(key, size = 48) {
 let myChar = 'EARTHLY';
 let mode = 'lobby'; // lobby | solo | host | join
 let peer = null;
-let hostConns = []; // 房主連住嘅客機
-let joinConn = null;  // 客機連去房主
+let hostConns = [];
+let joinConn = null;
 let myPeerId = '';
-let joinInfo = { peerId: '', charKey: '' }; // 目前只支援 1 個客機 + 2 個 AI（4人場）
+let joinInfo = { peerId: '', charKey: '' };
 
-// 由房主統一決定並廣播的權威狀態
 const G = {
   laps: 1,
   seats: [],     // [{ charKey, kind: 'HOST' | 'JOIN' | 'AI', peerId: '' }]
@@ -655,10 +654,10 @@ function joinHostRoom() {
   peer.on('error', err => setStatus('加入失敗：' + (err.type || err.message), 'paused'));
 }
 
-// ========== 建立賽程（4 人聯賽） ==========
+// ========== 建立賽程 ==========
 function buildSeats(includeJoin) {
   const chosen = new Set([myChar]);
-  const seats = [{ charKey: myChar, kind: mode === 'solo' ? 'HOST' : 'HOST', peerId: myPeerId || 'HOST' }];
+  const seats = [{ charKey: myChar, kind: 'HOST', peerId: myPeerId || 'HOST' }];
 
   if (includeJoin && joinInfo.peerId) {
     let jChar = joinInfo.charKey;
@@ -669,7 +668,6 @@ function buildSeats(includeJoin) {
     seats.push({ charKey: jChar, kind: 'JOIN', peerId: joinInfo.peerId });
   }
 
-  // 補滿 4 人（AI）
   const pool = CHAR_KEYS.filter(k => !chosen.has(k)).sort(() => Math.random() - 0.5);
   while (seats.length < 4) {
     const k = pool.pop();
@@ -678,8 +676,19 @@ function buildSeats(includeJoin) {
   return seats;
 }
 
-function buildSchedule(laps) {
-  const pairs = [[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]];
+// 單機只打自己（0 vs 1, 0 vs 2, 0 vs 3）
+function buildSoloSchedule(laps) {
+  const pairs = [[0, 1], [0, 2], [0, 3]];
+  const sched = [];
+  for (let l = 1; l <= laps; l++) {
+    pairs.forEach(([a, b]) => sched.push({ p1Idx: a, p2Idx: b, lap: l }));
+  }
+  return sched;
+}
+
+// 連線 4 人全循環
+function buildOnlineSchedule(laps) {
+  const pairs = [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]];
   const sched = [];
   for (let l = 1; l <= laps; l++) {
     pairs.forEach(([a, b]) => sched.push({ p1Idx: a, p2Idx: b, lap: l }));
@@ -691,7 +700,7 @@ function startSoloLeague() {
   mode = 'solo';
   G.laps = Number(document.getElementById('selLaps').value || 1);
   G.seats = buildSeats(false);
-  G.schedule = buildSchedule(G.laps);
+  G.schedule = buildSoloSchedule(G.laps);
   G.matchIdx = 0;
   G.standings = {};
   G.seats.forEach(s => G.standings[s.charKey] = { w: 0, d: 0, l: 0, pts: 0 });
@@ -706,7 +715,7 @@ function hostStartLeague() {
   const hasJoin = hostConns.length > 0 && !!joinInfo.peerId;
   G.laps = Number(document.getElementById('selLaps').value || 1);
   G.seats = buildSeats(hasJoin);
-  G.schedule = buildSchedule(G.laps);
+  G.schedule = hasJoin ? buildOnlineSchedule(G.laps) : buildSoloSchedule(G.laps);
   G.matchIdx = 0;
   G.standings = {};
   G.seats.forEach(s => G.standings[s.charKey] = { w: 0, d: 0, l: 0, pts: 0 });
@@ -751,11 +760,9 @@ function startCurrentMatch() {
   G.lastResult = null;
   G.phase = 'PICK';
 
-  // AI 由房主即時決定
   if (s1.kind === 'AI') G.moves[G.matchIdx].p1 = Math.floor(Math.random() * 2);
   if (s2.kind === 'AI') G.moves[G.matchIdx].p2 = Math.floor(Math.random() * 2);
 
-  // 如果兩邊都係 AI，直接結算
   if (G.moves[G.matchIdx].p1 !== null && G.moves[G.matchIdx].p2 !== null) {
     resolveCurrentMatch();
     return;
@@ -780,12 +787,10 @@ function hostHandleMessage(conn, msg) {
     if (s1.kind === 'JOIN') G.moves[G.matchIdx].p1 = msg.skillIdx;
     else if (s2.kind === 'JOIN') G.moves[G.matchIdx].p2 = msg.skillIdx;
     checkAndResolve();
-  } else if (msg.type === 'CLIENT_NEXT') {
-    // 客機唔主導換場，只由房主處理
   }
 }
 
-// 客機收到房主權威狀態（直接覆蓋，絕唔自己加分）
+// 客機收到房主權威狀態
 function clientHandleMessage(msg) {
   if (!msg || !msg.type) return;
   if (msg.type === 'ROOM_FULL') {
@@ -820,7 +825,6 @@ function pickSkill(skillIdx) {
   beep(660, 0.07, 'triangle');
 
   if (mode === 'join') {
-    // 客機：只送出招數，本地唔算分
     if (joinConn && joinConn.open) {
       if (amP1) G.moves[G.matchIdx].p1 = skillIdx;
       if (amP2) G.moves[G.matchIdx].p2 = skillIdx;
@@ -830,7 +834,6 @@ function pickSkill(skillIdx) {
     return;
   }
 
-  // 房主／單機：記錄自己招數，等齊就結算
   if (amP1) G.moves[G.matchIdx].p1 = skillIdx;
   if (amP2) G.moves[G.matchIdx].p2 = skillIdx;
   checkAndResolve();
@@ -883,7 +886,7 @@ function resolveCurrentMatch() {
 }
 
 function hostNextMatch() {
-  if (mode === 'join') return; // 客機唔准自己跳場
+  if (mode === 'join') return;
   G.matchIdx++;
   startCurrentMatch();
 }
@@ -925,12 +928,10 @@ function renderGame() {
   const oppSeat = amP2 ? s1 : s2;
   const myPicked = amP1 ? (mv.p1 !== null) : (amP2 ? (mv.p2 !== null) : false);
 
-  // 對手招數提示
   document.getElementById('oppPreviewTitle').textContent = amIn ? `對手（${oppSeat.charKey}）有這 2 招` : `雙方對陣：${s1.charKey} vs ${s2.charKey}`;
   document.getElementById('oppSkillsRow').innerHTML = CHARS[oppSeat.charKey].skills
     .map(sk => `<div class="skill-pill">${TYPE_META[sk.type].icon} ${sk.name}</div>`).join('');
 
-  // 出招掣
   const promptEl = document.getElementById('pickPrompt');
   const mySkillsEl = document.getElementById('mySkillsRow');
   const canPick = (G.phase === 'PICK') && amIn && !myPicked;
@@ -961,7 +962,6 @@ function renderGame() {
     </button>
   `).join('');
 
-  // 結果框
   const rBox = document.getElementById('resultBox');
   if (G.phase === 'RESULT' && G.lastResult) {
     rBox.classList.remove('hidden');
@@ -984,7 +984,6 @@ function renderGame() {
     rBox.classList.add('hidden');
   }
 
-  // 積分榜
   const rows = Object.entries(G.standings).sort((a, b) => {
     if (b[1].pts !== a[1].pts) return b[1].pts - a[1].pts;
     return b[1].w - a[1].w;
